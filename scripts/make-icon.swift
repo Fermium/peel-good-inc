@@ -1,7 +1,9 @@
 // Renders the app icon into an .icns from its flat SVG sources: graphite printer, white label, one coral
 // button, on a light squircle (Apple's grid: an 824 body on a 1024 canvas). No gradient, glow or shadow.
-// docs/brand/app-icon.svg is the full drawing; docs/brand/app-icon-32.svg is the simpler one (three thick
-// bars, a bigger button) used at 64 px and below, where the full barcode turns to mush.
+// docs/brand/app-icon.svg is the full drawing, with a real EAN-8 on the label (it scans as 96385074).
+// docs/brand/app-icon-32.svg is the simpler one used at 64 px and below: a bigger button and four
+// pixel-aligned bars (guard, thick, thin, guard) that stay a barcode at 32 px. Both barcodes come from
+// scripts/make-icon-barcode.py.
 // Usage: swiftc -O scripts/make-icon.swift -o /tmp/make-icon
 //        /tmp/make-icon docs/brand/app-icon.svg docs/brand/app-icon-32.svg Resources/PeelGood.icns [docs/brand/app-icon.png]
 import AppKit
