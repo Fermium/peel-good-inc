@@ -364,6 +364,23 @@ struct PrinterDetail: View {
     @State private var showAdvanced = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            form
+            Divider()
+            // Outside the scrolling form, so the buttons are always in view.
+            HStack {
+                if printer.name != store.printer?.name {
+                    Button("Use as Default") { store.printer = printer }
+                }
+                Spacer()
+                Button("Print Test Label") { testLabel(printer) }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+        }
+    }
+
+    private var form: some View {
         Form {
             Section {
                 LabeledContent("Label size") {
@@ -467,15 +484,6 @@ struct PrinterDetail: View {
                 }
             } header: {
                 Text("Advanced")
-            }
-            Section {
-                HStack {
-                    if printer.name != store.printer?.name {
-                        Button("Use as Default") { store.printer = printer }
-                    }
-                    Spacer()
-                    Button("Print Test Label") { testLabel(printer) }
-                }
             }
         }
         .formStyle(.grouped)

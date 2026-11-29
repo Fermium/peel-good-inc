@@ -389,7 +389,7 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
             item.representedObject = p.name
             item.state = p.name == current?.name ? .on : .off
             item.image = NSImage(systemSymbolName: p.isLabelPrinter ? "printer.dotmatrix" : "photo", accessibilityDescription: nil)
-            item.badge = NSMenuItemBadge(string: store.size(for: p).display)
+            item.subtitle = store.size(for: p).display   // plain secondary text, no chip on the glass menu
             menu.addItem(item)
         }
 

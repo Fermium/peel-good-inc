@@ -67,9 +67,6 @@ struct LogView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(e.time.dropFirst(11)).foregroundStyle(.secondary)
                         Text(e.level.tag.trimmingCharacters(in: .whitespaces))
-                            .font(.system(.caption, design: .monospaced).weight(.semibold))
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(color(e.level).opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
                             .foregroundStyle(color(e.level))
                             .frame(width: 58, alignment: .leading)
                         Text(e.category).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
@@ -92,11 +89,10 @@ struct LogView: View {
         }
     }
 
+    /// Plain text; color only where it means something: warnings and errors.
     private func color(_ level: Log.Level) -> Color {
         switch level {
-        case .debug: .gray
-        case .info: .blue
-        case .notice: .teal
+        case .debug, .info, .notice: .secondary
         case .warning: .orange
         case .error: .red
         }
