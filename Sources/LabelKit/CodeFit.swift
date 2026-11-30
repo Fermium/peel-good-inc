@@ -166,15 +166,15 @@ enum CodeFit {
         case .error:
             let need = (g.isLinear ? minLinear : minGrid) / max(moduleDots, 0.01)
             let w = (placed.width * need / 72 * 10).rounded(.up) / 10, h = (placed.height * need / 72 * 10).rounded(.up) / 10
-            message = "\(g.code.symbology) is too small to scan: its \(what) are \(mm) mm. Use a label of at least \(LabelSize.format(w)) × \(LabelSize.format(h)) in."
+            message = "\(g.code.symbology) is too small to scan: its \(what) are \(mm) mm\nUse a label of at least \(LabelSize.format(w)) × \(LabelSize.format(h)) in"
         case .caution:
-            message = "\(g.code.symbology) \(what) are only \(mm) mm and may not scan if the print is light."
+            message = "\(g.code.symbology) \(what) are only \(mm) mm and may not scan if the print is light"
         case .ok: break
         }
         if !picket && moduleDots < cautionLinear {
             severity = max(severity, .caution)
-            message = (message.map { $0 + " " } ?? "")
-                + "Its bars run across the paper feed, which prints them less sharply."
+            message = (message.map { $0 + "\n" } ?? "")
+                + "Its bars run across the paper feed, which prints them less sharply"
         }
         return CodeReport(symbology: g.code.symbology, payload: g.code.payload, moduleDots: moduleDots, picketFence: picket,
                           redrawn: redrawn, severity: severity, message: message)

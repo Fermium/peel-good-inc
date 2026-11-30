@@ -73,12 +73,12 @@ final class FolderWatcher: ObservableObject {
                     told = true
                     Log.warning(.files, "\(url.lastPathComponent): waiting for macOS to let Peel Good Inc. read \(folder)")
                     Notifier.shared.tell(title: "Peel Good Inc. needs to read \(folder)",
-                                         body: "macOS is asking whether Peel Good Inc. may read files in \(folder). Click Allow; \(url.lastPathComponent) waits up to \(Int(Self.accessLimit / 60)) minutes.")
+                                         body: "macOS is asking whether Peel Good Inc. may read files in \(folder)\nClick Allow, and \(url.lastPathComponent) waits up to \(Int(Self.accessLimit / 60)) minutes")
                 }
                 if Date().timeIntervalSince(started) > Self.accessLimit {
                     Log.error(.files, "\(url.lastPathComponent): \(folder) still can't be read after \(Int(Self.accessLimit)) s; skipped")
                     Notifier.shared.tell(title: "\(url.lastPathComponent) wasn't printed",
-                                         body: "Peel Good Inc. still can't read \(folder). Allow it in System Settings › Privacy & Security › Files and Folders, then drop the file on Peel Good Inc.")
+                                         body: "Peel Good Inc. still can't read \(folder)\nAllow it in System Settings › Privacy & Security › Files and Folders, then drop the file on the menu bar icon")
                     return false
                 }
                 try? await Task.sleep(for: .seconds(2))
@@ -277,7 +277,7 @@ struct WatchedFoldersSection: View {
                         .tag(folder)
                     }
                     if list.isEmpty {
-                        Text("No folders. Click + to watch one.")
+                        Text("No folders\nClick + to watch one")
                             .font(.callout).foregroundStyle(.secondary)
                             .selectionDisabled()
                     }
@@ -303,7 +303,7 @@ struct WatchedFoldersSection: View {
             .background(Color(nsColor: .controlBackgroundColor))
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor)))
-            Text("New files in these folders go through the rules. Ask sends a notification with Print and Preview.")
+            Text("New files in these folders go through the rules\nAsk sends a notification with Print and Preview")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -85,7 +85,7 @@ struct RulesSettingsView: View {
             .onMove { engine.rules.move(fromOffsets: $0, toOffset: $1) }
 
             if engine.rules.isEmpty {
-                Text("No rules. Click + to add one.")
+                Text("No rules\nClick + to add one")
                     .font(.callout).foregroundStyle(.secondary)
                     .padding(.vertical, 6)
                     .selectionDisabled()
@@ -136,7 +136,7 @@ struct RulesSettingsView: View {
 
             Spacer()
 
-            Text("Double-click to edit. Drag to reorder.").font(.caption).foregroundStyle(.tertiary)
+            Text("Double-click to edit, drag to reorder").font(.caption).foregroundStyle(.tertiary)
                 .padding(.trailing, 8)
         }
         .padding(.horizontal, 6).padding(.vertical, 4)
@@ -337,7 +337,7 @@ private struct TestFileBox: View {
         } else if result != nil {
             Text("No printer is connected").foregroundStyle(.secondary)
         } else {
-            Text("Drop a file to see which rule it matches. Nothing prints.")
+            Text("Drop a file to see which rule it matches\nNothing prints")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

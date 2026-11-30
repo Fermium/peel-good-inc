@@ -322,10 +322,10 @@ struct OutcomeSections: View {
 
     private var actionNote: String {
         switch outcome.action {
-        case nil: "Follows Before printing in General. Files in watched folders follow New files."
+        case nil: "Follows Before printing in General\nFiles in watched folders follow New files"
         case .print?: "You can still cancel during the countdown"
         case .review?: "Check the labels, then click Print"
-        case .ask?: "Files in watched folders send a notification. Other files show the preview."
+        case .ask?: "Files in watched folders send a notification\nOther files show the preview"
         }
     }
 }

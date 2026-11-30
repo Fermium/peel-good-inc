@@ -109,8 +109,8 @@ extension RuleContext {
         return ctx
     }
 
-    public static let unreadFile = "The file took too long to read, so the rules only saw its name, folder and type."
+    public static let unreadFile = "The file took too long to read, so the rules only saw its name, folder and type"
 
-    public static let unreadCodes = "Barcodes couldn't be read in time, so rules that look at codes were skipped."
-    public static let unreadText = "The text on the page couldn't be read in time, so rules that look at text were skipped."
+    public static let unreadCodes = "Barcodes couldn't be read in time, so rules that look at codes were skipped"
+    public static let unreadText = "The text on the page couldn't be read in time, so rules that look at text were skipped"
 }

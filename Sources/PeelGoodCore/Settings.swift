@@ -289,7 +289,7 @@ public struct AppSettings: @unchecked Sendable {
             o.size = resolved
         } else if let fallback = p.resolve(.fourBySix) {
             o.size = fallback
-            note = "\(p.displayName) can't take \(size.primary) labels, so this uses \(fallback.primary)."
+            note = "\(p.displayName) can't take \(size.primary) labels, so this uses \(fallback.primary)"
         } else {
             o.size = size
         }

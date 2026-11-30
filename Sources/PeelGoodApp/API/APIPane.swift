@@ -49,7 +49,7 @@ struct APIPane: View {
                 if api.mcpSettingsGrant == .timed, let until = api.mcpSettingsUntil {
                     Text("Turns off at \(until.formatted(date: .omitted, time: .shortened))")
                 } else {
-                    Text("Settings, printers, rules, watched folders and the HTTP API. Never the MCP switch, these permissions or the token.")
+                    Text("Settings, printers, rules, watched folders and the HTTP API\nNever the MCP switch, these permissions or the token")
                 }
             }
             HStack {
@@ -59,7 +59,7 @@ struct APIPane: View {
         } header: {
             Text("MCP")
         } footer: {
-            Text(api.mcpEnabled ? "MCP can always print files it sends and read settings. Tools that need a permission explain how to turn it on."
+            Text(api.mcpEnabled ? "MCP can always print files it sends and read settings\nTools that need a permission explain how to turn it on"
                                 : "Turn on MCP server to use these")
                 .font(.callout).foregroundStyle(.secondary)
         }
@@ -77,7 +77,7 @@ struct APIPane: View {
         } header: {
             Text("HTTP API")
         } footer: {
-            Text("Prints only files sent with each request. Every request needs the token. Requests from web pages are refused.")
+            Text("Prints only files sent with each request\nEvery request needs the token\nRequests from web pages are refused")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -118,7 +118,7 @@ struct APIPane: View {
                 }
             }
         } footer: {
-            Text("Only apps on this Mac can connect. The token is in \(AppIdentity.supportFolderDisplay)/token.")
+            Text("Only apps on this Mac can connect\nThe token is in \(AppIdentity.supportFolderDisplay)/token")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -265,7 +265,7 @@ struct EndpointRow: View {
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(endpoint.detail + (endpoint.authenticated ? "" : " No token needed."))
+                Text(Prose.lines(endpoint.detail + (endpoint.authenticated ? "" : " No token needed.")))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if !endpoint.parameters.isEmpty {
@@ -286,7 +286,7 @@ struct EndpointRow: View {
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(String(r.status)).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-                            Text(r.description).font(.caption)
+                            Text(Prose.lines(r.description)).font(.caption)
                         }
                     }
                 }
@@ -367,7 +367,7 @@ private struct FieldLine: View {
             Text(name).font(.system(.callout, design: .monospaced))
             Text(type).font(.caption).foregroundStyle(.blue)
             if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
-            if let detail { Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if let detail { Text(Prose.lines(detail)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -413,7 +413,7 @@ private struct SchemaFieldRow: View {
                 Text(field.schema.typeName).font(.caption).foregroundStyle(.blue)
                 if !field.required { Text("optional").font(.caption).foregroundStyle(.tertiary) }
                 if let d = field.schema.summary {
-                    Text(d).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(Prose.lines(d)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if open {
@@ -494,5 +494,29 @@ enum Clipboard {
     static func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+/// Reference prose for the screen: one sentence per line, with no full stop at the end of a line.
+/// The served OpenAPI document keeps its own punctuation.
+enum Prose {
+    static func lines(_ text: String) -> String {
+        var out = ""
+        var rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        // A sentence ends at ". " before a capital letter, except after "Inc".
+        while let r = rest.range(of: ". ") {
+            let next = rest[r.upperBound...].first
+            let before = rest[..<r.lowerBound]
+            if let next, next.isUppercase, !before.hasSuffix("Inc") {
+                out += before + "\n"
+                rest = rest[r.upperBound...]
+            } else {
+                out += rest[..<r.upperBound]
+                rest = rest[r.upperBound...]
+            }
+        }
+        out += rest
+        if out.hasSuffix("."), !out.hasSuffix("Inc."), !out.hasSuffix("...") { out.removeLast() }
+        return out
     }
 }

@@ -104,7 +104,7 @@ public actor RemoteInbox {
         for var e in ledger.all where e.state == .printing {
             e.state = .unclear
             e.at = now()
-            e.detail = "Peel Good stopped while this was printing. It may have printed."
+            e.detail = "Peel Good stopped while this was printing, so it may have printed"
             try ledger.record(e)
         }
         if let watermark = cursor.watermark { try ledger.compact(droppingDoneBefore: watermark) }

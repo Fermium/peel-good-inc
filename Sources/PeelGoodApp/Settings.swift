@@ -128,7 +128,7 @@ struct GeneralPane: View {
                     Text("Show preview").tag(-1.0)
                 }
             } footer: {
-                Text("Hold a file over the icon to pick another printer. Hold ⌥ to show the preview.")
+                Text("Hold a file over the icon to pick another printer\nHold ⌥ to show the preview")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {
@@ -147,7 +147,7 @@ struct GeneralPane: View {
                 }
                 Toggle(isOn: Binding(get: { store.virtualPrinter }, set: { store.virtualPrinter = $0 })) {
                     Text("Add a Peel Good Inc. printer")
-                    Text("Any app can print to it, and each document follows your rules. Works while Peel Good is open.")
+                    Text("Any app can print to it, and each document follows your rules\nWorks while Peel Good is open")
                 }
                 Toggle(isOn: Binding(get: { store.showInPrintDialog }, set: { store.showInPrintDialog = $0 })) {
                     Text("Show in the Print dialog's PDF menu")
@@ -318,7 +318,7 @@ struct PrintersPane: View {
         if p.speaksZPL {
             let alert = NSAlert()
             alert.messageText = "Forget \(p.displayName)?"
-            alert.informativeText = "Peel Good Inc. stops printing to it and forgets its settings here. The printer isn't changed."
+            alert.informativeText = "Peel Good Inc. stops printing to it and forgets its settings here\nThe printer isn't changed"
             alert.addButton(withTitle: "Forget")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -328,7 +328,7 @@ struct PrintersPane: View {
         }
         let alert = NSAlert()
         alert.messageText = "Remove \(p.displayName)?"
-        alert.informativeText = "Hiding keeps the printer on your Mac. Removing deletes it from every app."
+        alert.informativeText = "Hiding keeps the printer on your Mac\nRemoving deletes it from every app"
         alert.addButton(withTitle: "Hide")
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Remove from Mac…")
@@ -460,7 +460,7 @@ struct PrinterDetail: View {
                 LabeledContent("Vertical offset") { mmField(\.y) }
                 if printer.speaksZPL {
                     HStack {
-                        Text("The offset applies to Peel Good's labels. The printer can store it for every app.")
+                        Text("The offset applies to Peel Good's labels\nThe printer can store it for every app")
                             .font(.callout).foregroundStyle(.secondary)
                         Spacer()
                         Button("Move to Printer…") { ZebraSetup.moveCalibrationToPrinter(printer, store: store) }
@@ -479,7 +479,7 @@ struct PrinterDetail: View {
                         Text("Printer's setting").tag(Int?.none)
                         ForEach(Array(Limits.printSpeed), id: \.self) { Text("\($0) in/s").tag(Int?.some($0)) }
                     }
-                    Text("Applied while printing, then reset. Not saved to the printer.")
+                    Text("Applied while printing, then reset, and never saved to the printer")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             } header: {
@@ -539,7 +539,7 @@ struct AddZebraSheet: View {
                     if scanning {
                         HStack { ProgressView().controlSize(.small); Text("Looking on USB and your network…").foregroundStyle(.secondary) }
                     } else if found.isEmpty && onUSB.isEmpty {
-                        Text("No Zebras answered. Type the printer's address below.").foregroundStyle(.secondary)
+                        Text("No Zebras answered\nType the printer's address below").foregroundStyle(.secondary)
                     }
                     ForEach(onUSB, id: \.id) { c in
                         HStack {

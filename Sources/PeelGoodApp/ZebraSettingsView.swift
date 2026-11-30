@@ -141,7 +141,7 @@ struct ZebraSettingsSection: View {
                     let kept = wanted.changes(from: after)
                     message = kept.isEmpty ? "Saved on the printer" : "The printer didn't take everything: \(kept.joined(separator: "; "))"
                 } else {
-                    message = "Sent. The printer didn't answer afterwards."
+                    message = "Sent, but the printer didn't answer afterwards"
                 }
                 busy = false
                 if wanted.tracking != old.tracking { calibrate() }
@@ -156,11 +156,11 @@ struct ZebraSettingsSection: View {
     private func calibrate() {
         let alert = NSAlert()
         alert.messageText = "Calibrate \(printer.displayName)?"
-        alert.informativeText = "The printer feeds a few labels to measure them. Wait for it to stop before printing."
+        alert.informativeText = "The printer feeds a few labels to measure them\nWait for it to stop before printing"
         alert.addButton(withTitle: "Calibrate")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        run("Calibrating. Wait for the printer to stop.") { try Zebra.calibrate($0) }
+        run("Calibrating: wait for the printer to stop") { try Zebra.calibrate($0) }
     }
 
     private func run(_ done: String, _ action: @escaping @Sendable (any Zebra.Channel) throws -> Void) {

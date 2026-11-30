@@ -280,7 +280,7 @@ public final class HTTPFeed: RemoteFeed, Sendable {
             let (bytes, reply) = try await session.bytes(for: request(url))
             _ = try Self.check(reply)
             let count = try parse(try await Self.collect(bytes, limit: RemoteLimits.fileBytes), etag: nil).items.count
-            notes.append("The URL lists \(count) job\(count == 1 ? "" : "s").")
+            notes.append("The URL lists \(count) job\(count == 1 ? "" : "s")")
         }
         if let text = source.streamURL, let url = URL(string: text) {
             try policy.check(url)
@@ -300,12 +300,12 @@ public final class HTTPFeed: RemoteFeed, Sendable {
             defer { timer.cancel() }
             do {
                 _ = try await task.value
-                notes.append("The stream is open and sending.")
+                notes.append("The stream is open and sending")
             } catch where task.isCancelled {
-                notes.append("The stream sent nothing in 5 seconds. It needs to send a comment line as soon as Peel Good connects, and every 30 seconds after.")
+                notes.append("The stream sent nothing in 5 seconds\nIt needs to send a comment line as soon as Peel Good connects, and every 30 seconds after")
             }
         }
-        return notes.joined(separator: " ")
+        return notes.joined(separator: "\n")
     }
 
     private static func collect(_ bytes: URLSession.AsyncBytes, limit: Int) async throws -> Data {
