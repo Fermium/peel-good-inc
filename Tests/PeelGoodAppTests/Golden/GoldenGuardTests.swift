@@ -64,12 +64,12 @@ final class GoldenGuardTests: GoldenTestCase {
     }
 
     func testBodyLimits() async throws {
-        let huge = Data(repeating: 0x78, count: APILimits.maxBodyBytes + 1)
+        let huge = Data(repeating: 0x78, count: UploadLimits.maxBodyBytes + 1)
         var r = await h.golden("guard-v1-body-too-large", h.post("/v1/print", body: huge, type: "application/pdf"))
         XCTAssertEqual(r.status, 413)
         r = await h.golden("guard-mcp-body-too-large", h.post("/mcp", body: huge, type: "application/json", headers: [("Accept", "application/json, text/event-stream")]))
         XCTAssertEqual(r.status, 413)
-        let big = Data(repeating: 0x78, count: APILimits.maxFileBytes + 1)
+        let big = Data(repeating: 0x78, count: UploadLimits.maxFileBytes + 1)
         r = await h.golden("guard-v1-file-too-large", h.post("/v1/print?filename=big.pdf", body: big, type: "application/pdf"))
         XCTAssertEqual(r.status, 413)
         XCTAssertEqual(h.mock.printed.count, 0)

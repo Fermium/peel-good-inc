@@ -1,10 +1,8 @@
 import AppKit
+import FermiumAPI
 import LabelKit
 import PeelGoodCore
 
-/// Reads and changes the app's configuration for MCP: settings in `Store`, per-printer settings,
-/// rules and watched folders, and the HTTP API switch and port. Every change is logged with old and new values.
-/// It can't touch the MCP switch, the MCP permissions or the token; those stay in Settings.
 @MainActor
 final class AppConfigurator {
     struct Folders {
@@ -24,7 +22,6 @@ final class AppConfigurator {
     let store: Store
     let rules: RuleEngine
     let folders: Folders
-    /// Settings MCP may never change, with the reason given back.
     static let protectedKeys: Set<String> = ["mcpEnabled", "mcpCanUseLocalFiles", "mcpCanChangeSettings", "mcpSettingsGrant",
                                              "mcpSettingsUntil", "mcpSettingsEnded", "token"]
 
@@ -33,8 +30,6 @@ final class AppConfigurator {
         self.rules = rules
         self.folders = folders
     }
-
-    // MARK: Reading
 
     func settings() -> [String: Any] {
         store.refresh()
@@ -69,7 +64,6 @@ final class AppConfigurator {
             "api": [
                 "httpEnabled": api.httpEnabled, "mcpEnabled": api.mcpEnabled, "port": api.port,
                 "mcpCanUseLocalFiles": api.mcpCanUseLocalFiles, "mcpCanChangeSettings": api.mcpCanChangeSettings,
-                // off, timed (For 45 Minutes) or always; when timed ends, and when it last ended on its own.
                 "mcpSettingsGrant": api.mcpSettingsGrant.rawValue,
                 "mcpSettingsUntil": api.mcpSettingsUntil.map { ISO8601DateFormatter().string(from: $0) } ?? NSNull(),
                 "mcpSettingsEnded": api.mcpSettingsEnded.map { ISO8601DateFormatter().string(from: $0) } ?? NSNull(),
@@ -88,9 +82,6 @@ final class AppConfigurator {
         try Self.object(try find(id))
     }
 
-    // MARK: Settings
-
-    /// Validates every key first, then applies them all. Returns one line per change.
     func updateSettings(_ args: [String: Any]) throws -> [String] {
         var steps: [() -> String?] = []
         for (key, value) in args.sorted(by: { $0.key < $1.key }) {
@@ -160,7 +151,6 @@ final class AppConfigurator {
             case "port":
                 let v = try Self.int(value, key, APIController.validPorts)
                 steps.append {
-                    // Applied a moment later so this reply still reaches the client; it has to reconnect on the new port.
                     self.change(key, APIController.shared.port, v) {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { APIController.shared.port = v } }
                     }.map { $0 + " (reconnect on the new port)" }
@@ -207,7 +197,6 @@ final class AppConfigurator {
                     throw APIError.badRequest("\(key) only applies to Zebra printers; \(p.displayName) prints through its driver.", code: "invalid_\(key)")
                 }
                 if key == "darkness" {
-                    // null and 0 both mean the printer's own darkness.
                     let v = value is NSNull ? nil : try Self.int(value, key, Limits.darkness)
                     let new = v == 0 ? nil : v
                     steps.append { self.change(label, self.store.darkness(for: p), new) { self.store.setDarkness(new, for: p) } }
@@ -240,8 +229,6 @@ final class AppConfigurator {
         return [logChange("watchedFolders", old, new)]
     }
 
-    // MARK: Rules
-
     func addRule(_ input: [String: Any]) throws -> [String: Any] {
         var base = try Self.object(Rule(name: "", conditions: []))
         base["id"] = UUID().uuidString
@@ -262,7 +249,6 @@ final class AppConfigurator {
         return try Self.object(rule)
     }
 
-    /// "Everything else" is fixed: the default printer and its settings.
     func updateEverythingElse(_ input: [String: Any]) throws -> [String: Any] {
         throw APIError.badRequest("Everything else always uses the default printer and its settings. Change those with update_settings and set_printer_settings, or add a rule.",
                                   code: "protected_rule")
@@ -300,8 +286,6 @@ final class AppConfigurator {
         return r
     }
 
-    /// Checks fit, ink and printer as the print tools and set_printer_settings do, then decodes.
-    /// `keeping`: the rule's current printer, which may stay even if it isn't connected now.
     private func decodeRule(_ object: [String: Any], keeping: String?) throws -> Rule {
         let object = try normalizeOutcome(object, keeping: keeping)
         let rule: Rule
@@ -328,8 +312,6 @@ final class AppConfigurator {
         return rule
     }
 
-    /// Fit and ink in any letter case, checked by `OptionOverrides`. The printer by queue or display name
-    /// (`PrinterResolver.match`), stored as its queue name; an empty one means the default printer.
     private func normalizeOutcome(_ object: [String: Any], keeping: String?) throws -> [String: Any] {
         guard var o = object["outcome"] as? [String: Any] else { return object }
         if let v = o["fit"], !(v is NSNull) {
@@ -363,7 +345,6 @@ final class AppConfigurator {
         return out
     }
 
-    /// Fields given replace the base's; each condition starts from its field's defaults (or the matching existing condition).
     private static func mergeRule(_ base: [String: Any], _ input: [String: Any], existing: [RuleCondition]) -> [String: Any] {
         var out = base
         for (key, value) in input where key != "id" {
@@ -389,7 +370,6 @@ final class AppConfigurator {
         return out
     }
 
-    /// Accepts tag colors by name ("green") as well as Finder's numbers.
     private static func normalizeOutcome(_ o: [String: Any]) -> [String: Any] {
         var o = o
         if var tag = o["tag"] as? [String: Any], let name = tag["color"] as? String,
@@ -403,8 +383,6 @@ final class AppConfigurator {
     private static func merge(_ a: [String: Any], _ b: [String: Any]) -> [String: Any] {
         a.merging(b) { _, new in new }
     }
-
-    // MARK: Values
 
     @discardableResult
     private func change<T: Equatable>(_ key: String, _ old: T, _ new: T, apply: () -> Void) -> String? {
@@ -429,7 +407,6 @@ final class AppConfigurator {
 
     nonisolated static func colorName(_ c: FinderTag.Color) -> String { c.name }
 
-    /// Runs a PeelGoodCore check, as an API error.
     static func option<T>(_ check: () throws -> T) throws -> T {
         do { return try check() } catch let e as OptionError { throw APIError(e) }
     }
@@ -439,7 +416,6 @@ final class AppConfigurator {
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
     }
 
-    /// Compact JSON of a value, for the log.
     static func dump<T: Encodable>(_ value: T) -> String {
         (try? object(value)).map(json) ?? "\(value)"
     }
@@ -496,7 +472,6 @@ final class AppConfigurator {
         throw APIError.badRequest("\(key) must be \(FinderTag.Color.allCases.map(colorName).joined(separator: ", ")).", code: "invalid_\(key)")
     }
 
-    /// An existing folder, from an absolute path or one starting with ~.
     static func folder(_ v: Any, _ key: String) throws -> URL {
         let path = (try string(v, key) as NSString).expandingTildeInPath
         var isDir: ObjCBool = false

@@ -1,9 +1,9 @@
 import AppKit
+import FermiumAPI
+import FermiumCore
 import SwiftUI
 import PeelGoodShared
 
-/// Settings > API: MCP and its permissions, then the HTTP API; port, token and status under Advanced.
-/// Setup snippets and the endpoint reference open as sheets.
 struct APIPane: View {
     @ObservedObject var api: APIController
     @State private var portDraft: Int?
@@ -32,8 +32,6 @@ struct APIPane: View {
         .sheet(isPresented: $showSetup) { MCPSetupSheet(port: port) }
         .sheet(isPresented: $showReference) { APIReferenceSheet(api: api) }
     }
-
-    // MARK: MCP
 
     private var mcpSection: some View {
         Section {
@@ -65,8 +63,6 @@ struct APIPane: View {
         }
     }
 
-    // MARK: HTTP
-
     private var httpSection: some View {
         Section {
             Toggle("HTTP API", isOn: Binding(get: { api.httpEnabled }, set: { api.httpEnabled = $0 }))
@@ -81,8 +77,6 @@ struct APIPane: View {
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
-
-    // MARK: Advanced
 
     private var advancedSection: some View {
         Section {
@@ -150,14 +144,11 @@ struct APIPane: View {
     }
 }
 
-// MARK: Sheets
-
-/// API > Set Up…: the MCP endpoint and ready-to-paste client configuration.
 struct MCPSetupSheet: View {
     let port: Int
     @Environment(\.dismiss) private var dismiss
 
-    private var endpoint: String { OpenAPI.baseURL(port: port) + "/mcp" }
+    private var endpoint: String { PeelGoodAPI.description.baseURL(port: port) + "/mcp" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -193,20 +184,19 @@ struct MCPSetupSheet: View {
     }
 }
 
-/// API > API Reference…: every endpoint, with the docs page and the OpenAPI URL.
 struct APIReferenceSheet: View {
     @ObservedObject var api: APIController
     @Environment(\.dismiss) private var dismiss
 
     private var port: Int { api.activePort }
-    private var base: String { OpenAPI.baseURL(port: port) }
+    private var base: String { PeelGoodAPI.description.baseURL(port: port) }
 
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                ForEach(OpenAPI.tags, id: \.self) { tag in
+                ForEach(PeelGoodAPI.description.tags, id: \.self) { tag in
                     Section(tag) {
-                        ForEach(OpenAPI.endpoints.filter { $0.tag == tag }) { EndpointRow(endpoint: $0, port: port) }
+                        ForEach(PeelGoodAPI.description.endpoints.filter { $0.tag == tag }, id: \.operationID) { EndpointRow(endpoint: $0, port: port) }
                     }
                 }
             }
@@ -226,13 +216,9 @@ struct APIReferenceSheet: View {
     }
 }
 
-// MARK: Snippets
-
 enum Snippets {
-    /// Set by the screenshot mode, so a screenshot shows the installed path and no user name.
     nonisolated(unsafe) static var shimPathOverride: String?
 
-    /// The bundled stdio relay, next to the app's executable.
     static var shimPath: String {
         if let shimPathOverride { return shimPathOverride }
         let bundle = Bundle.main.bundleURL
@@ -241,7 +227,7 @@ enum Snippets {
     }
 
     static func claudeCodeHTTP(port: Int) -> String {
-        "claude mcp add --transport http peel-good \(OpenAPI.baseURL(port: port))/mcp --header \"Authorization: Bearer $(cat \(OpenAPI.tokenShellPath))\""
+        "claude mcp add --transport http peel-good \(PeelGoodAPI.description.baseURL(port: port))/mcp --header \"Authorization: Bearer $(cat \(PeelGoodAPI.shellTokenPath))\""
     }
 
     static var claudeCodeStdio: String {
@@ -253,50 +239,48 @@ enum Snippets {
     }
 }
 
-// MARK: Endpoint row
-
 struct EndpointRow: View {
-    let endpoint: OpenAPI.Endpoint
+    let endpoint: Endpoint
     let port: Int
     @State private var expanded = false
 
-    private var url: String { OpenAPI.baseURL(port: port) + endpoint.examplePath }
+    private var url: String { PeelGoodAPI.description.baseURL(port: port) + endpoint.examplePath }
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(Prose.lines(endpoint.detail + (endpoint.authenticated ? "" : " No token needed.")))
+                Text(Copy.lines(endpoint.detail + (endpoint.authenticated ? "" : " No token needed")))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if !endpoint.parameters.isEmpty {
                     Heading("Parameters")
-                    ForEach(endpoint.parameters) { p in
+                    ForEach(endpoint.parameters, id: \.name) { p in
                         FieldLine(name: p.name, type: p.schema.typeName, note: "\(p.location.rawValue)\(p.required ? ", required" : "")",
                                   detail: p.schema.summary)
                     }
                 }
                 if !endpoint.body.isEmpty {
                     Heading("Request body")
-                    ForEach(endpoint.body) { c in SchemaBlock(mediaType: c.mediaType, schema: c.schema) }
+                    ForEach(endpoint.body, id: \.mediaType) { c in SchemaBlock(mediaType: c.mediaType, schema: c.schema) }
                 }
                 Heading("Responses")
-                ForEach(endpoint.responses) { r in
+                ForEach(endpoint.responses, id: \.status) { r in
                     if r.status == 200 {
-                        ForEach(r.content) { c in SchemaBlock(mediaType: "200 \(c.mediaType)", schema: c.schema) }
+                        ForEach(r.content, id: \.mediaType) { c in SchemaBlock(mediaType: "200 \(c.mediaType)", schema: c.schema) }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(String(r.status)).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-                            Text(Prose.lines(r.description)).font(.caption)
+                            Text(Copy.lines(r.description)).font(.caption)
                         }
                     }
                 }
-                ForEach(OpenAPI.curl(endpoint, port: port), id: \.command) { example in
+                ForEach(PeelGoodAPI.description.curl(endpoint, port: port), id: \.command) { example in
                     SnippetView(title: example.title.isEmpty ? "curl" : "curl: \(example.title)", text: example.command)
                 }
-                if let request = OpenAPI.requestExample(endpoint) {
+                if let request = PeelGoodAPI.requestExample(endpoint) {
                     SnippetView(title: "Request example", text: request)
                 }
-                if let response = OpenAPI.responseExample(endpoint) {
+                if let response = PeelGoodAPI.responseExample(endpoint) {
                     SnippetView(title: "Response example", text: response, maxHeight: 160)
                 }
             }
@@ -310,10 +294,10 @@ struct EndpointRow: View {
                 Menu {
                     Button("Copy Path") { Clipboard.copy(endpoint.path) }
                     Button("Copy URL") { Clipboard.copy(url) }
-                    ForEach(OpenAPI.curl(endpoint, port: port), id: \.command) { example in
+                    ForEach(PeelGoodAPI.description.curl(endpoint, port: port), id: \.command) { example in
                         Button(example.title.isEmpty ? "Copy curl" : "Copy curl (\(example.title))") { Clipboard.copy(example.command) }
                     }
-                    if let json = OpenAPI.exampleJSON(endpoint) {
+                    if let json = PeelGoodAPI.exampleJSON(endpoint) {
                         Button("Copy JSON Example") { Clipboard.copy(json) }
                     }
                 } label: {
@@ -329,7 +313,7 @@ struct EndpointRow: View {
 }
 
 struct MethodBadge: View {
-    let verb: OpenAPI.Verb
+    let verb: Verb
 
     var body: some View {
         Text(verb.rawValue)
@@ -343,7 +327,7 @@ struct MethodBadge: View {
     private var color: Color {
         switch verb {
         case .get: .green
-        case .post: .blue
+        default: .blue
         }
     }
 }
@@ -367,15 +351,14 @@ private struct FieldLine: View {
             Text(name).font(.system(.callout, design: .monospaced))
             Text(type).font(.caption).foregroundStyle(.blue)
             if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
-            if let detail { Text(Prose.lines(detail)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if let detail { Text(Copy.lines(detail)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
 
-/// A media type with its schema's fields, one level of references expanded on request.
 private struct SchemaBlock: View {
     let mediaType: String
-    let schema: OpenAPI.Schema
+    let schema: Schema
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -383,9 +366,9 @@ private struct SchemaBlock: View {
                 Text(mediaType).font(.system(.caption, design: .monospaced))
                 Text(schema.typeName).font(.caption).foregroundStyle(.blue)
             }
-            if !schema.fields.isEmpty {
+            if !schema.fieldList.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
-                    ForEach(schema.fields) { f in SchemaFieldRow(field: f, depth: 0) }
+                    ForEach(schema.fieldList, id: \.name) { f in SchemaFieldRow(field: f, depth: 0) }
                 }
                 .padding(.leading, 10)
             }
@@ -394,14 +377,14 @@ private struct SchemaBlock: View {
 }
 
 private struct SchemaFieldRow: View {
-    let field: OpenAPI.Field
+    let field: Field
     let depth: Int
     @State private var open = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if !field.schema.fields.isEmpty && depth < 2 {
+                if !field.schema.fieldList.isEmpty && depth < 2 {
                     Button { open.toggle() } label: {
                         Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption2).frame(width: 10)
                     }
@@ -413,12 +396,12 @@ private struct SchemaFieldRow: View {
                 Text(field.schema.typeName).font(.caption).foregroundStyle(.blue)
                 if !field.required { Text("optional").font(.caption).foregroundStyle(.tertiary) }
                 if let d = field.schema.summary {
-                    Text(Prose.lines(d)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(Copy.lines(d)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if open {
                 VStack(alignment: .leading, spacing: 3) {
-                    ForEach(field.schema.fields) { SchemaFieldRow(field: $0, depth: depth + 1) }
+                    ForEach(field.schema.fieldList, id: \.name) { SchemaFieldRow(field: $0, depth: depth + 1) }
                 }
                 .padding(.leading, 18)
             }
@@ -426,7 +409,6 @@ private struct SchemaFieldRow: View {
     }
 }
 
-/// A titled monospaced block with a copy button.
 struct SnippetView: View {
     let title: String
     let text: String
@@ -455,7 +437,6 @@ struct SnippetView: View {
     }
 }
 
-/// Copies text and briefly shows a checkmark.
 struct CopyButton: View {
     let title: String?
     let text: String
@@ -483,7 +464,6 @@ struct CopyButton: View {
     }
 }
 
-/// Lets one view pick a button style at run time.
 struct AnyButtonStyle: PrimitiveButtonStyle {
     private let make: (Configuration) -> AnyView
     init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
@@ -497,26 +477,6 @@ enum Clipboard {
     }
 }
 
-/// Reference prose for the screen: one sentence per line, with no full stop at the end of a line.
-/// The served OpenAPI document keeps its own punctuation.
-enum Prose {
-    static func lines(_ text: String) -> String {
-        var out = ""
-        var rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
-        // A sentence ends at ". " before a capital letter, except after "Inc".
-        while let r = rest.range(of: ". ") {
-            let next = rest[r.upperBound...].first
-            let before = rest[..<r.lowerBound]
-            if let next, next.isUppercase, !before.hasSuffix("Inc") {
-                out += before + "\n"
-                rest = rest[r.upperBound...]
-            } else {
-                out += rest[..<r.upperBound]
-                rest = rest[r.upperBound...]
-            }
-        }
-        out += rest
-        if out.hasSuffix("."), !out.hasSuffix("Inc."), !out.hasSuffix("...") { out.removeLast() }
-        return out
-    }
+extension Schema {
+    var fieldList: [Field] { fields(in: PeelGoodAPI.description) }
 }

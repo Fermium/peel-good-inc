@@ -1,5 +1,5 @@
 {
-  "originHash" : "b7ffc0e45cdecf269d5fa9dcb970045d84263183311a993ac789b1ac45aae15c",
+  "originHash" : "8f9e8fc69771c09f35bcce113c8b3322c4842aece742f37762ba88b673a9fcb3",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "86b5096ac59ab46e66bd1f6377c604bc1dab0bc2",
         "version" : "1.5.1"
+      }
+    },
+    {
+      "identity" : "fermium-api",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Fermium/fermium-api",
+      "state" : {
+        "revision" : "c643b7856078bb7faeeb6d57668c1fe9366ed4f3",
+        "version" : "0.1.3"
       }
     },
     {

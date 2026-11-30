@@ -1,26 +1,19 @@
 import AppKit
+import FermiumAPI
 import ImageIO
 import LabelKit
 import PeelGoodCore
 import UniformTypeIdentifiers
 
-/// The real `LabelService`. Prints go through the same flow as a drop (`JobFlow.plan`): the rules (trigger
-/// "From another app", or "From the clipboard" for the clipboard, with the request's printer, size, fit, ink and
-/// copies on top), then the popover with its countdown, or the preview when Before printing is "Show preview" or
-/// the rule's action says preview or ask. Each call waits for the outcome
-/// (printed, cancelled, failed) up to `waitLimit`, then returns status waiting; `jobs()` shows how it ended.
 @MainActor
 final class AppLabelService: LabelService {
     typealias Sender = PrintJob.Sender
 
     let store: Store
-    /// Swappable so tests and `-apiDryRun` never reach a printer.
     var sender: Sender
-    /// Shows jobs (the app's popover). Without one, jobs run headless, which only tests do.
     weak var presenter: JobPresenter?
     var rules: RuleEngine = .shared
     var waitLimit: Duration = .seconds(120)
-    /// A preview gives up after this many seconds with error preview_timeout, so an MCP or HTTP call always returns.
     var previewLimit: TimeInterval = 60
     private var recent: [APIJob] = [] { didSet { board.set(recent) } }
     nonisolated let board = JobBoard()
@@ -31,8 +24,6 @@ final class AppLabelService: LabelService {
         self.store = store
         self.sender = sender ?? PrintJob.defaultSender
     }
-
-    // MARK: LabelService
 
     func printers() -> [APIPrinter] {
         store.refresh()
@@ -98,7 +89,6 @@ final class AppLabelService: LabelService {
         return try await print(files: files, request: request, source: APIJob.Source.clipboard, trigger: .clipboard)
     }
 
-    /// The saved label PDF is already label-sized, so it prints 1:1 (same as Reprint Last Label).
     func reprintLast(copies: Int?) async throws -> APIJob {
         store.refresh()
         guard let last = store.lastPrint else { throw APIError.notFound("Nothing printed yet.", code: "no_last_print") }
@@ -110,19 +100,14 @@ final class AppLabelService: LabelService {
 
     func jobs() -> [APIJob] { recent }
 
-    /// Adds a job to the list `jobs()` returns (newest first, at most `maxJobs`).
     func record(_ job: APIJob) {
         recent.insert(job, at: 0)
         if recent.count > Self.maxJobs { recent.removeLast(recent.count - Self.maxJobs) }
     }
 
-    // MARK: Printing
-
-    /// The rule for the first file, with the request's options on top (`JobFlow.plan`). The rule's action decides:
-    /// none counts down like a drop; Show preview or Ask (Ask is the preview for files handed over) waits for Print.
     func plan(_ files: [URL], _ r: APIPrintRequest, trigger: RuleTrigger = .api) async throws -> JobPlan {
         store.refresh()
-        let r = r.normalized   // an empty printer means "not given": the rule's printer, else the default
+        let r = r.normalized
         let forced = try r.printer.map { try findPrinter($0) }
         do {
             guard let plan = try await JobFlow.plan(files, trigger: trigger, store: store, engine: rules, forcedPrinter: forced,
@@ -159,7 +144,7 @@ final class AppLabelService: LabelService {
                 self?.waiters.removeValue(forKey: id)?.resume()
             }
         }
-        if job.outcome == nil && !job.labels.isEmpty { fill(id, from: job) }   // still waiting: report what's composed so far
+        if job.outcome == nil && !job.labels.isEmpty { fill(id, from: job) }
         guard let result = recent.first(where: { $0.id == id }) else { throw APIError.failed("Job \(id) went missing.", code: "internal") }
         if result.status == .failed {
             if result.labels == 0 && job.labels.isEmpty { throw APIError.unprocessable(result.error ?? "Nothing to print.", code: "unreadable") }
@@ -169,7 +154,6 @@ final class AppLabelService: LabelService {
         return result
     }
 
-    /// Labels, codes and per-label details from the job, once it has composed.
     private func fill(_ id: String, from job: PrintJob) {
         guard let i = recent.firstIndex(where: { $0.id == id }) else { return }
         var r = recent[i]
@@ -205,7 +189,6 @@ final class AppLabelService: LabelService {
         waiters.removeValue(forKey: id)?.resume()
     }
 
-    /// Every page of every file becomes a label, in order.
     private static func compose(_ files: [URL], _ options: LabelOptions) async throws -> [ComposedLabel] {
         do {
             return try await PrintJob.composeBounded(files, options)
@@ -216,9 +199,6 @@ final class AppLabelService: LabelService {
         }
     }
 
-    // MARK: Resolving options
-
-    /// A printer by queue or display name (`PrinterResolver.match`, hidden ones included), or the default.
     func findPrinter(_ name: String?) throws -> PrinterInfo {
         guard let name, !name.isEmpty else {
             guard let p = store.printer else { throw APIError.notFound("No label printer found.", code: "no_printer") }
@@ -227,8 +207,6 @@ final class AppLabelService: LabelService {
         guard let p = store.resolver.find(name) else { throw APIError.notFound("Printer \(name) not found.", code: "printer_not_found") }
         return p
     }
-
-    // MARK: Reports
 
     nonisolated static func codes(_ label: ComposedLabel) -> [APICode] {
         label.expectedCodes.map { code in
@@ -239,7 +217,6 @@ final class AppLabelService: LabelService {
         }
     }
 
-    /// How one label came out: the ink actually used, its placement (fit, trim, scale, rotation) and codes.
     nonisolated static func detail(_ label: ComposedLabel, index: Int) -> APILabelInfo {
         APILabelInfo(index: index, ink: label.ink.rawValue, scalePercent: percent(label), rotated: label.rotated,
                      fit: label.fit.rawValue, trimmed: label.trimmed, placement: label.placementSummary,

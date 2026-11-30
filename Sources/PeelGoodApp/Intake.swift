@@ -1,24 +1,16 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// Turns whatever arrives (drops, the clipboard, Services, item providers) into files on disk.
-/// Real files are used in place; promised files (screenshot thumbnails, browsers, Mail) are
-/// received into a temporary folder; raw PDF or image data is written to a temporary file.
 enum Intake {
     static let fileTypes: [UTType] = [.pdf, .svg, .image]
 
-    /// A format the app reads from raw data: the clipboard, uploads without a usable name, MCP's content_base64.
     struct Format: Sendable {
         var type: UTType
-        /// Extension for the file it's saved as.
         var ext: String
-        /// Recognises the data from its first bytes.
         var matches: @Sendable (Data) -> Bool
         var mimeType: String { type.preferredMIMEType ?? "application/octet-stream" }
     }
 
-    /// The one list of data formats, in the order the clipboard is read. `dataTypes`, `APIRoutes.uploadName` and
-    /// `MCPTools.sniff` all read it.
     static let formats: [Format] = [
         Format(type: .pdf, ext: "pdf") { starts($0, "%PDF") },
         Format(type: .png, ext: "png") { starts($0, [0x89, 0x50, 0x4E, 0x47]) },
@@ -33,10 +25,8 @@ enum Intake {
         },
     ]
 
-    /// The format of some data, from its first bytes.
     static func format(of data: Data) -> Format? { formats.first { $0.matches(data) } }
 
-    /// The format for a content type such as "image/png; charset=binary".
     static func format(mimeType: String?) -> Format? {
         guard let mime = mimeType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased(),
               let type = UTType(mimeType: mime) else { return nil }
@@ -57,7 +47,6 @@ enum Intake {
         return fileTypes.contains { type.conforms(to: $0) }
     }
 
-    /// Whether the pasteboard holds something printable, without reading file contents.
     static func canRead(_ pb: NSPasteboard) -> Bool {
         if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
             return urls.contains(where: isSupported)
@@ -68,8 +57,6 @@ enum Intake {
         return dataTypes.contains { pb.availableType(from: [$0.0]) != nil }
     }
 
-    /// Reads everything synchronously first (drag pasteboards don't outlive the drop),
-    /// then waits for any promised files.
     @MainActor
     static func files(from pb: NSPasteboard, name: String) async -> [URL] {
         Log.info(.intake, "\(name): pasteboard types \(pb.types?.map(\.rawValue).joined(separator: ", ") ?? "none")")
@@ -117,7 +104,6 @@ enum Intake {
         return []
     }
 
-    /// Item providers from SwiftUI drops: file URLs, or file representations of PDFs and images.
     static func files(from providers: [NSItemProvider]) async -> [URL] {
         Log.info(.intake, "item providers: \(providers.map { $0.registeredTypeIdentifiers.joined(separator: "/") }.joined(separator: ", "))")
         var result: [URL] = []
@@ -135,7 +121,6 @@ enum Intake {
                 .first(where: { t in fileTypes.contains { t.conforms(to: $0) } }) else { continue }
             let copy: URL? = await withCheckedContinuation { done in
                 _ = provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
-                    // The provided file is deleted when this returns; keep a copy.
                     guard let url else { return done.resume(returning: nil) }
                     let dest = scratchFolder().appendingPathComponent(url.lastPathComponent)
                     done.resume(returning: (try? FileManager.default.copyItem(at: url, to: dest)) != nil ? dest : nil)

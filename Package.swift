@@ -10,11 +10,8 @@ let package = Package(
         .library(name: "PeelGoodCore", targets: ["PeelGoodCore"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/hummingbird-project/hummingbird.git", from: "2.28.0"),
-        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "0.12.1"),
-        .package(url: "https://github.com/apple/swift-http-types.git", from: "1.0.0"),
-        .package(url: "https://github.com/apple/swift-log.git", from: "1.5.0"),
         .package(url: "https://github.com/Fermium/fermium-kit", .upToNextMinor(from: "0.4.3")),
+        .package(url: "https://github.com/Fermium/fermium-api", .upToNextMinor(from: "0.1.0")),
     ],
     targets: [
         .systemLibrary(name: "CCups", path: "Sources/CCups"),
@@ -31,13 +28,10 @@ let package = Package(
             "PeelGoodCore",
             "PeelGoodRemote",
             "PeelGoodShared",
-            .product(name: "Hummingbird", package: "hummingbird"),
-            .product(name: "MCP", package: "swift-sdk"),
-            .product(name: "HTTPTypes", package: "swift-http-types"),
+            .product(name: "FermiumAPI", package: "fermium-api"),
             .product(name: "FermiumCore", package: "fermium-kit"),
             .product(name: "FermiumUI", package: "fermium-kit"),
             .product(name: "FermiumUpdates", package: "fermium-kit"),
-            .product(name: "Logging", package: "swift-log"),
         ]),
         .executableTarget(name: "peel-good-mcp", dependencies: ["PeelGoodShared"]),
         .testTarget(name: "LabelKitTests", dependencies: ["LabelKit"]),
@@ -46,7 +40,7 @@ let package = Package(
         .testTarget(name: "PeelGoodRemoteTests", dependencies: ["PeelGoodRemote", "RemoteTestSupport"]),
         .testTarget(name: "PeelGoodCLITests", dependencies: ["PeelGoodCLI", "LabelKit", "PeelGoodCore"]),
         .testTarget(name: "CopyTests", dependencies: [.product(name: "FermiumTesting", package: "fermium-kit")]),
-        .testTarget(name: "PeelGoodAppTests", dependencies: ["PeelGoodApp", "PeelGoodCore", "PeelGoodRemote", "RemoteTestSupport", "LabelKit", .product(name: "MCP", package: "swift-sdk")]),
+        .testTarget(name: "PeelGoodAppTests", dependencies: ["PeelGoodApp", "PeelGoodCore", "PeelGoodRemote", "RemoteTestSupport", "LabelKit", .product(name: "FermiumAPI", package: "fermium-api")]),
     ],
     swiftLanguageModes: [.v5]
 )

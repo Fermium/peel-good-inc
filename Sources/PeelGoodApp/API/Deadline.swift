@@ -1,7 +1,5 @@
 import Foundation
 
-/// Main-actor work with a time limit. The timer runs on the main queue, not on the Swift concurrency pool, so it
-/// fires even when that pool is busy (issue #6). Work that runs over is cancelled and its result dropped.
 @MainActor
 enum Deadline {
     static func run<T: Sendable>(_ seconds: TimeInterval, orThrow timeout: @autoclosure () -> Error,

@@ -7,11 +7,12 @@ import Testing
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/PeelGoodApp", isDirectory: true)
-        let apiVisible = ["/PeelGoodApp/API/", "/PeelGoodApp/FileAccess.swift", "/PeelGoodApp/Lifecycle.swift"]
+        let list = root.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("packaging/copy-frozen.txt")
+        let frozen = try String(contentsOf: list, encoding: .utf8).split(separator: "\n").map { "/" + $0 }
         let walker = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
         var files: [URL] = []
         while let url = walker.nextObject() as? URL {
-            if url.pathExtension == "swift", !apiVisible.contains(where: url.path.contains) { files.append(url) }
+            if url.pathExtension == "swift", !frozen.contains(where: url.path.contains) { files.append(url) }
         }
         let markers = ["View", "Pane", "Window", "Menu", "Settings", "About"]
         let ui = files.filter { file in markers.contains { file.path.contains($0) } }
