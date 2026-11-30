@@ -305,7 +305,7 @@ public actor RemoteInbox {
         }
         switch result {
         case .overLimit:
-            update(entry.id, .held, detail: "This would pass \(RemoteLimits.labelsPerWindow) labels in \(Int(RemoteLimits.window / 60)) minutes.")
+            update(entry.id, .held, detail: "This would pass \(RemoteLimits.labelsPerWindow) labels in \(Int(RemoteLimits.window / 60)) minutes")
         case .sent(let labels):
             var e = ledger[entry.id] ?? entry
             e.state = .sent

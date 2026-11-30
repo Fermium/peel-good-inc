@@ -65,7 +65,7 @@ final class FolderWatcher: ObservableObject {
                 Log.error(.files, "\(url.lastPathComponent): can't read it: \(String(cString: strerror(code)))")
                 if code == EPERM || code == EACCES {
                     Notifier.shared.tell(title: "Peel Good Inc. can't read \(folder)",
-                                         body: "Turn on Peel Good Inc. in System Settings > Privacy & Security > Files and Folders, then add \(url.lastPathComponent) again.")
+                                         body: "Turn on Peel Good Inc. in System Settings › Privacy & Security › Files and Folders, then add \(url.lastPathComponent) again")
                 }
                 return false
             case .waiting:
@@ -78,7 +78,7 @@ final class FolderWatcher: ObservableObject {
                 if Date().timeIntervalSince(started) > Self.accessLimit {
                     Log.error(.files, "\(url.lastPathComponent): \(folder) still can't be read after \(Int(Self.accessLimit)) s; skipped")
                     Notifier.shared.tell(title: "\(url.lastPathComponent) wasn't printed",
-                                         body: "Peel Good Inc. still can't read \(folder). Allow it in System Settings > Privacy & Security > Files and Folders, then drop the file on Peel Good Inc.")
+                                         body: "Peel Good Inc. still can't read \(folder). Allow it in System Settings › Privacy & Security › Files and Folders, then drop the file on Peel Good Inc.")
                     return false
                 }
                 try? await Task.sleep(for: .seconds(2))

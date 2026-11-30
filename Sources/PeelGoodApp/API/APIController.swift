@@ -267,14 +267,14 @@ final class APIController: ObservableObject {
         guard server?.port == port else { return }   // a stop we asked for
         server = nil
         APISettings.removeServerInfo()
-        let message = error.map(Self.describe) ?? "Server stopped."
+        let message = error.map(Self.describe) ?? "Server stopped"
         Log.error(.api, "server on port \(port) stopped: \(message)")
         status = .failed(message)
     }
 
     private static func describe(_ error: Error) -> String {
         let text = "\(error)"
-        if text.contains("Address already in use") || text.contains("errno: 48") { return "Port is already in use." }
+        if text.contains("Address already in use") || text.contains("errno: 48") { return "Port is already in use" }
         return text
     }
 }

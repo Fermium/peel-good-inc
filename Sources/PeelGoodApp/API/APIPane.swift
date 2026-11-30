@@ -27,7 +27,7 @@ struct APIPane: View {
             Button("Regenerate", role: .destructive) { api.regenerateToken() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Apps and MCP clients using the current token will need the new one.")
+            Text("Apps and MCP clients using the current token will need the new one")
         }
         .sheet(isPresented: $showSetup) { MCPSetupSheet(port: port) }
         .sheet(isPresented: $showReference) { APIReferenceSheet(api: api) }
@@ -40,14 +40,14 @@ struct APIPane: View {
             Toggle("MCP server", isOn: Binding(get: { api.mcpEnabled }, set: { api.mcpEnabled = $0 }))
             Toggle(isOn: Binding(get: { api.mcpCanUseLocalFiles }, set: { api.mcpCanUseLocalFiles = $0 })) {
                 Text(MCPPermission.localFiles.settingTitle)
-                Text("Files by path, the clipboard, and reprinting.")
+                Text("Files by path, the clipboard and reprinting")
             }
             Picker(selection: Binding(get: { api.mcpSettingsGrant }, set: { api.mcpSettingsGrant = $0 })) {
                 ForEach(APIController.SettingsGrant.allCases, id: \.self) { Text($0.title).tag($0) }
             } label: {
                 Text(MCPPermission.settings.settingTitle)
                 if api.mcpSettingsGrant == .timed, let until = api.mcpSettingsUntil {
-                    Text("Turns off at \(until.formatted(date: .omitted, time: .shortened)).")
+                    Text("Turns off at \(until.formatted(date: .omitted, time: .shortened))")
                 } else {
                     Text("Settings, printers, rules, watched folders and the HTTP API. Never the MCP switch, these permissions or the token.")
                 }
@@ -60,7 +60,7 @@ struct APIPane: View {
             Text("MCP")
         } footer: {
             Text(api.mcpEnabled ? "MCP can always print files it sends and read settings. Tools that need a permission explain how to turn it on."
-                                : "Turn on MCP server to use these.")
+                                : "Turn on MCP server to use these")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -170,7 +170,7 @@ struct MCPSetupSheet: View {
                         }
                     }
                 } footer: {
-                    Text("Paste one of these into a terminal or the client's settings.")
+                    Text("Paste one of these into a terminal or the client's settings")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Section("Claude Code") {

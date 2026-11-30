@@ -45,7 +45,7 @@ struct RulesSettingsView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Rules").font(.headline)
-                Text("The first rule that matches, from the top, decides how a file prints.")
+                Text("The first rule that matches, from the top, decides how a file prints")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
@@ -203,7 +203,7 @@ private struct RuleRow: View {
                     Text(rule.displayName).fontWeight(.medium)
                     if !rule.incompleteConditions.isEmpty {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).imageScale(.small)
-                            .help("Has blank conditions, so it never matches.")
+                            .help("Has blank conditions, so it never matches")
                     }
                 }
                 Text(summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
@@ -233,7 +233,7 @@ private struct FallbackRow: View {
             if matched { MatchBadge() }
         }
         .padding(.horizontal, 14).padding(.vertical, 7)
-        .help("Applies when no rule above matches.")
+        .help("Applies when no rule above matches")
         .accessibilityElement(children: .combine)
     }
 }
@@ -322,9 +322,9 @@ private struct TestFileBox: View {
             Text(result.url.lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
             Group {
                 if d.isFallback {
-                    Text("Matches **Everything else**.")
+                    Text("Matches **Everything else**")
                 } else {
-                    Text("Matches **\(d.rule.displayName)**.")
+                    Text("Matches **\(d.rule.displayName)**")
                 }
             }
             Text("\(d.printer.displayName), \(d.options.size.display), \(d.options.fit.title), "
@@ -335,7 +335,7 @@ private struct TestFileBox: View {
             Text(RuleSummary.facts(result.context)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 .help(RuleSummary.facts(result.context))
         } else if result != nil {
-            Text("No printer is connected.").foregroundStyle(.secondary)
+            Text("No printer is connected").foregroundStyle(.secondary)
         } else {
             Text("Drop a file to see which rule it matches. Nothing prints.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

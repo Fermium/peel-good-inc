@@ -69,7 +69,6 @@ struct AboutView: View {
             } label: {
                 Label("Open an Issue on GitHub", systemImage: "exclamationmark.bubble")
             }
-            .buttonStyle(.borderedProminent)
             .padding(.top, 8)
             Spacer(minLength: 0)
         }
@@ -132,7 +131,7 @@ private struct ComponentsSheet: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Peel Good Inc. is built with these open source packages.").foregroundStyle(.secondary)
+            Text("Peel Good Inc. is built with these open source packages").foregroundStyle(.secondary)
             Table(components) {
                 TableColumn("Package") { c in
                     if let url = URL(string: c.url), !c.url.isEmpty { Link(c.name, destination: url) } else { Text(c.name) }

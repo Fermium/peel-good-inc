@@ -38,7 +38,7 @@ struct RemotePane: View {
             if let source = remote.sources.first(where: { $0.id == selection }) {
                 RemoteDetail(remote: remote, source: source).id(source.id)
             } else {
-                Text(remote.sources.isEmpty ? "Add an S3 bucket, a URL or an event stream to get labels from it." : "No source selected")
+                Text(remote.sources.isEmpty ? "Add an S3 bucket, a URL or an event stream to get labels from it" : "No source selected")
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -59,7 +59,7 @@ struct RemotePane: View {
         if live?.status.lastError != nil || live?.status.streamError != nil { return "Error" }
         if live?.status.printerProblem != nil { return "Waiting for the printer" }
         let waiting = live?.entries.filter { [.waiting, .held, .unclear, .failed].contains($0.state) }.count ?? 0
-        if waiting > 0 { return "\(waiting) label\(waiting == 1 ? " needs" : "s need") you" }
+        if waiting > 0 { return "\(waiting) label\(waiting == 1 ? "" : "s") waiting" }
         return live?.status.lastCheck == nil ? "Starting" : "Watching"
     }
 
@@ -99,12 +99,12 @@ private struct RemoteDetail: View {
                 }
                 if let encryption = source.encryption {
                     LabeledContent("This Mac's key") { MacKey(key: encryption.macKey) }
-                    Text("Peel Good only accepts labels encrypted by the paired sender.")
+                    Text("Peel Good only accepts labels encrypted by the paired sender")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 LabeledContent("Status", value: statusText)
                 if live.status.skippedOnFirstCheck > 0 {
-                    Text("Peel Good skipped the \(live.status.skippedOnFirstCheck) \(sendsJobs ? "jobs" : "files") already there.")
+                    Text("Peel Good skipped the \(live.status.skippedOnFirstCheck) \(sendsJobs ? "jobs" : "files") already there")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 if let error = live.status.lastError ?? live.status.streamError {
@@ -127,7 +127,7 @@ private struct RemoteDetail: View {
                     Button("Check Now") { remote.checkNow(source.id) }.disabled(source.isPaused)
                 }
             }
-            list("Waiting for you", [.waiting], all: true) { e in
+            list("Waiting", [.waiting], all: true) { e in
                 Button("Print") { remote.printNow(e.id, source: source.id) }
                 Button("Discard") { remote.discard(e.id, source: source.id) }
             }

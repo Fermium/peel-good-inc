@@ -31,14 +31,14 @@ struct ZebraSettingsSection: View {
                 LabeledContent("Tear-off position") { tearOffField(current) }
                 HStack {
                     if busy { ProgressView().controlSize(.small) }
-                    Text(message ?? "These settings are kept on the printer and apply to labels from every app.")
+                    Text(message ?? "These settings are kept on the printer and apply to labels from every app")
                         .font(.callout).foregroundStyle(.secondary)
                     Spacer()
                     Button("Save to Printer…") { review(current) }.disabled(edited == current || busy)
                 }
             } else {
                 HStack {
-                    Text(loading ? "Reading the printer's settings…" : message ?? "The printer didn't answer.")
+                    Text(loading ? "Reading the printer's settings…" : message ?? "The printer didn't answer")
                         .foregroundStyle(.secondary)
                     Spacer()
                     if loading { ProgressView().controlSize(.small) } else { Button("Try Again") { load() } }
@@ -48,7 +48,7 @@ struct ZebraSettingsSection: View {
                 Spacer()
                 Button("Calibrate…") { calibrate() }
                     .help("Feeds a few labels to measure them and set the sensors (~JC)")
-                Button("Print Configuration") { run("Printed the configuration label.") { try Zebra.printConfigurationLabel($0) } }
+                Button("Print Configuration") { run("Printed the configuration label") { try Zebra.printConfigurationLabel($0) } }
                     .help("Prints the printer's own configuration label (~WC)")
             }
             .disabled(busy)
@@ -99,7 +99,7 @@ struct ZebraSettingsSection: View {
                 // Keep edits made while reading; otherwise show what the printer has.
                 if let old = current, edited != old {} else if let read { edited = read }
                 current = read
-                if read == nil { message = "The printer can't answer right now (paused, open or busy)." }
+                if read == nil { message = "The printer can't answer right now (paused, open or busy)" }
             } catch {
                 Log.error(.app, "\(printer.name): couldn't read the printer's settings: \(error)")
                 message = "\(error)"
@@ -115,10 +115,10 @@ struct ZebraSettingsSection: View {
         alert.messageText = "Save these settings on \(printer.displayName)?"
         var notes = changes.map { "• \($0)" }
         notes.append("")
-        notes.append("The printer keeps them, so labels from every app on every Mac print with them.")
-        if edited.tracking != current.tracking { notes.append("Calibrate the media afterwards so the printer finds the new labels.") }
-        if edited.method == .thermalTransfer && current.method == .directThermal { notes.append("Thermal transfer needs a ribbon fitted.") }
-        if edited.mode != current.mode, edited.mode != .tearOff { notes.append("Only pick a mode your printer has the hardware for.") }
+        notes.append("The printer keeps them, so labels from every app on every Mac print with them")
+        if edited.tracking != current.tracking { notes.append("Calibrate the media afterwards so the printer finds the new labels") }
+        if edited.method == .thermalTransfer && current.method == .directThermal { notes.append("Thermal transfer needs a ribbon fitted") }
+        if edited.mode != current.mode, edited.mode != .tearOff { notes.append("Only pick a mode your printer has the hardware for") }
         alert.informativeText = notes.joined(separator: "\n")
         alert.addButton(withTitle: "Save to Printer")
         alert.addButton(withTitle: "Cancel")
@@ -139,7 +139,7 @@ struct ZebraSettingsSection: View {
                     current = after
                     edited = after
                     let kept = wanted.changes(from: after)
-                    message = kept.isEmpty ? "Saved on the printer." : "The printer didn't take everything: \(kept.joined(separator: "; "))"
+                    message = kept.isEmpty ? "Saved on the printer" : "The printer didn't take everything: \(kept.joined(separator: "; "))"
                 } else {
                     message = "Sent. The printer didn't answer afterwards."
                 }

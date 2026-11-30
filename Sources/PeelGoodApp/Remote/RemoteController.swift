@@ -59,7 +59,7 @@ final class RemoteController: ObservableObject {
             entry("order 1459.pdf", .sent, 4, labels: 2),
             entry("order 1460.pdf", .failed, 3, detail: "USB printer stopped after 2048 of 3470 bytes because it's out of labels. Check what printed before you print again"),
             entry("order 1461.pdf", .unclear, 2, detail: "Peel Good stopped while this was printing. It may have printed."),
-            entry("packing list.pdf", .held, 1, detail: "This would pass 30 labels in 10 minutes."),
+            entry("packing list.pdf", .held, 1, detail: "This would pass 30 labels in 10 minutes"),
             entry("order 1462.pdf", .waiting, 0),
         ])
         var failing = RemoteInbox.Status()
@@ -317,7 +317,7 @@ final class RemoteController: ObservableObject {
             // After an update, macOS may ask before handing over the key, and nothing runs until someone answers.
             let notice = Task { [weak self] in
                 try await Task.sleep(for: .seconds(3))
-                self?.live[id, default: Live()].status.lastError = "Allow Keychain access to start this source."
+                self?.live[id, default: Live()].status.lastError = "Allow Keychain access to start this source"
             }
             defer { notice.cancel() }
             let secret = try await Task.detached(operation: { try secrets.secret(for: id) }).value

@@ -108,7 +108,7 @@ final class CommandInstaller: ObservableObject {
                 try? link(src, at: "\(folder)/\((file as NSString).lastPathComponent)")
             }
             failed = false
-            message = dir == Self.userDir ? "Installed in ~/.local/bin." : "Installed in \(dir)."
+            message = dir == Self.userDir ? "Installed in ~/.local/bin" : "Installed in \(dir)"
         } catch {
             failed = true
             message = error.localizedDescription
@@ -124,7 +124,7 @@ final class CommandInstaller: ObservableObject {
             for (sub, file) in Self.extras { removeIfOurs("\(prefix)/\(sub)/\((file as NSString).lastPathComponent)") }
         }
         failed = false
-        message = "Uninstalled."
+        message = "Uninstalled"
         refresh()
     }
 
@@ -183,7 +183,7 @@ struct CLIPane: View {
         } message: {
             Text(installer.needsAdmin
                  ? "Links peelgood in ~/.local/bin. To install for all users instead, use the Terminal command shown below."
-                 : "Links peelgood in \(installer.targetDir).")
+                 : "Links peelgood in \(installer.targetDir)")
         }
     }
 
@@ -270,7 +270,7 @@ struct CLIPane: View {
         } header: {
             Text("Shell Completion")
         } footer: {
-            Text("Tab completes commands, options, printers and sizes.").font(.callout).foregroundStyle(.secondary)
+            Text("Tab completes commands, options, printers and sizes").font(.callout).foregroundStyle(.secondary)
         }
     }
 }

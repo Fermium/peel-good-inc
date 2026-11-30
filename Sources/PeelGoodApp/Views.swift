@@ -69,7 +69,6 @@ struct JobView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 64)).symbolRenderingMode(.palette)
                     .foregroundStyle(.white, .green)
-                    .shadow(radius: 6)
                     .transition(.scale.combined(with: .opacity))
             }
         }
