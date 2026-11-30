@@ -1,0 +1,21 @@
+request: GET /nothing-here
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+status: 404
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "no_endpoint",
+    "message" : "No endpoint at /nothing-here."
+  }
+}
+(trailing newline)
+body-sha256: 0fed31c1197821d03b54262f8cad42713e14259049f7dbd1cfa5478e93e982fb

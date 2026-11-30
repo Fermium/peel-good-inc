@@ -1,0 +1,24 @@
+request: POST /v1/print
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-body: %PDF-1.4
+
+status: 429
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: <seconds>
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, retry-after, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "rate_limited",
+    "message" : "Too many requests. Try again in <n> seconds."
+  }
+}
+(trailing newline)
+body-sha256: c8d8176f3adbb22ab504f2eeb2b072bf482d71095b3271925801b4dc8fb09d67

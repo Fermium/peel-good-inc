@@ -1,0 +1,254 @@
+request: GET /
+request-host: 127.0.0.1:<port>
+status: 200
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peel Good Inc. API</title>
+<style>:root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --code: #f5f5f7; }
+@media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --line: #424245; --code: #1c1c1e; } }
+body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--fg); max-width: 900px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 28px; margin: 0 0 8px; } h2 { margin-top: 36px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+h4 { margin: 14px 0 4px; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .04em; }
+code, pre { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre { background: var(--code); padding: 10px 12px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.op { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.verb { font: 600 11px ui-monospace, monospace; color: #fff; border-radius: 5px; padding: 2px 7px; }
+.get { background: #28a745; } .post { background: #0a84ff; } .put { background: #ff9f0a; } .delete { background: #ff3b30; }
+.path { font-size: 14px; font-weight: 600; } .summary { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; } td { border-top: 1px solid var(--line); padding: 4px 8px 4px 0; vertical-align: top; }
+.opt { color: var(--muted); font-size: 11px; } details.schema { margin: 8px 0; } summary { cursor: pointer; font-weight: 600; }
+a { color: #0a84ff; text-decoration: none; }</style>
+</head>
+<body>
+<header>
+<h1>Peel Good Inc. API</h1>
+<p>Version <version>. Listens on <code>http://127.0.0.1:<port></code> only.</p>
+<p>Every request except this page and <a href="/openapi.json">openapi.json</a> needs the token in
+<code>~/Library/Application Support/Peel Good/token</code>:</p>
+<pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; http://127.0.0.1:<port>/v1/health</pre>
+<p>Only files sent with a request print: up to 10 files of 25 MB,
+50 pages in all, and 30 prints or previews a minute.
+Files on this Mac, the clipboard and reprinting aren't available over HTTP.</p>
+<p>Requests with an <code>Origin</code> header are refused, so web pages can't call the API.
+MCP clients connect to <code>http://127.0.0.1:<port>/mcp</code> with the same token.</p>
+</header>
+<main>
+<h2>Status</h2>
+<section class="op" id="health"><div class="line"><span class="verb get">GET</span><code class="path">/v1/health</code><span class="summary">Check the server</span></div><p>Returns ok while Peel Good Inc. is running.</p><h4>Responses</h4><table><tr><td>200</td><td>Server is running.</td><td><code>application/json</code> <a href="#schema-Health">Health</a></td></tr><tr><td>401</td><td>Missing or wrong token.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>403</td><td>Request from a browser or another host.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr></table><h4>Example</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; http://127.0.0.1:<port>/v1/health</pre><details><summary>Response example</summary><pre>{
+  &quot;http&quot;: true,
+  &quot;mcp&quot;: true,
+  &quot;port&quot;: 47311,
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;version&quot;: &quot;0.1&quot;
+}</pre></details></section>
+<h2>Printers</h2>
+<section class="op" id="listPrinters"><div class="line"><span class="verb get">GET</span><code class="path">/v1/printers</code><span class="summary">List printers</span></div><p>Printers that can take a 4x6 label or smaller, label printers first.</p><h4>Responses</h4><table><tr><td>200</td><td>Printers.</td><td><code>application/json</code> array of <a href="#schema-Printer">Printer</a></td></tr><tr><td>401</td><td>Missing or wrong token.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>403</td><td>Request from a browser or another host.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr></table><h4>Example</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; http://127.0.0.1:<port>/v1/printers</pre><details><summary>Response example</summary><pre>[
+  {
+    &quot;displayName&quot;: &quot;MUNBYN ITPP941AP&quot;,
+    &quot;fit&quot;: &quot;fill&quot;,
+    &quot;ink&quot;: &quot;auto&quot;,
+    &quot;isDefault&quot;: true,
+    &quot;isLabelPrinter&quot;: true,
+    &quot;model&quot;: &quot;MUNBYN ITPP941AP-AirPrint&quot;,
+    &quot;name&quot;: &quot;MUNBYN_ITPP941AP&quot;,
+    &quot;size&quot;: &quot;4x6&quot;,
+    &quot;state&quot;: &quot;idle&quot;
+  }
+]</pre></details></section>
+<section class="op" id="listSizes"><div class="line"><span class="verb get">GET</span><code class="path">/v1/printers/{name}/sizes</code><span class="summary">List label sizes</span></div><p>The printer's presets plus standard roll sizes, each marked supported or not.</p><h4>Parameters</h4><table><tr><td><code>name</code></td><td>path, required</td><td>string</td><td>Queue name or display name.</td></tr></table><h4>Responses</h4><table><tr><td>200</td><td>Sizes.</td><td><code>application/json</code> array of <a href="#schema-Size">Size</a></td></tr><tr><td>404</td><td>No such printer.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>401</td><td>Missing or wrong token.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>403</td><td>Request from a browser or another host.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr></table><h4>Example</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; http://127.0.0.1:<port>/v1/printers/MUNBYN_ITPP941AP/sizes</pre><details><summary>Response example</summary><pre>[
+  {
+    &quot;current&quot;: true,
+    &quot;display&quot;: &quot;4 × 6 in&quot;,
+    &quot;heightInches&quot;: 6,
+    &quot;size&quot;: &quot;4x6&quot;,
+    &quot;source&quot;: &quot;printer&quot;,
+    &quot;supported&quot;: true,
+    &quot;widthInches&quot;: 4
+  }
+]</pre></details></section>
+<h2>Printing</h2>
+<section class="op" id="print"><div class="line"><span class="verb post">POST</span><code class="path">/v1/print</code><span class="summary">Print a file</span></div><p>Prints files sent with the request, as multipart form data or as the raw body. Every page of every file prints. It goes through the rules (How it arrives: From another app) and the popover like a dropped file: the countdown can be cancelled, and when Before printing is Show preview, or a rule shows the preview or asks, it waits for Print. The reply comes when the job ends, or after 120 seconds with status waiting. Files on this Mac, the clipboard and reprinting aren't available over HTTP.</p><h4>Parameters</h4><table><tr><td><code>printer</code></td><td>query</td><td>string</td><td>Queue name or display name. Defaults to the default printer set in Peel Good Inc.</td></tr><tr><td><code>size</code></td><td>query</td><td>string</td><td>Label size like 4x6, 2.25x1.25 or 100x150mm. Defaults to the printer's size.</td></tr><tr><td><code>fit</code></td><td>query</td><td>fill | fit-page | direct | cover</td><td>Placement. fill: trims white margins and enlarges (or shrinks) the label to the edges; fit-page: prints the whole page as designed: no trim, never scaled up, scaled down only to fit, centred; direct: physical size, 1 mm on the page is 1 mm on the label (times scale): no trim, no auto-scaling, turned only to match the label's orientation, centred; what falls off the label is clipped and reported; cover: trims white margins and covers the label, cutting off what overflows. A value given here wins over the matching rule's, which wins over the printer's setting. Defaults to the printer's setting (fill unless changed). Older names still work: fit means fill, as-is means fit-page.</td></tr><tr><td><code>scale</code></td><td>query</td><td>number</td><td>Direct placement only: percent of physical size, 25 to 400. 100 prints 1 mm on the page as 1 mm on the label; 95 or 105 nudge it smaller or bigger. A value given here wins over the matching rule's, which wins over the printer's setting (100 unless changed).</td></tr><tr><td><code>rotate</code></td><td>query</td><td>auto | none | cw | ccw</td><td>auto turns the page when the placement needs it; none keeps it as drawn.</td></tr><tr><td><code>ink</code></td><td>query</td><td>auto | crisp | photo | halftone</td><td></td></tr><tr><td><code>snap</code></td><td>query</td><td>boolean</td><td>Fit barcodes to the printer's dot grid (default true): bars become whole dots, and the label ends up at most 5% smaller than without snapping. false prints codes at the size the placement gives them. A value given here wins over the matching rule's.</td></tr><tr><td><code>copies</code></td><td>query</td><td>integer</td><td></td></tr><tr><td><code>filename</code></td><td>query</td><td>string</td><td>Name for a raw body, shown in jobs.</td></tr></table><h4>Request body</h4><p><code>multipart/form-data</code> <a href="#schema-PrintUpload">PrintUpload</a></p><p><code>application/pdf</code> file</p><p><code>image/*</code> file</p><h4>Responses</h4><table><tr><td>200</td><td>The job ended: printed or cancelled.</td><td><code>application/json</code> <a href="#schema-Job">Job</a></td></tr><tr><td>202</td><td>Still waiting after 120 seconds. List jobs later to see how it ended.</td><td><code>application/json</code> <a href="#schema-Job">Job</a></td></tr><tr><td>400</td><td>Bad options, no file, or a path instead of a file.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>404</td><td>No such printer.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>413</td><td>Too many files or pages, or a file is too large.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>415</td><td>Not a PDF, SVG or image.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>422</td><td>Unreadable file or unsupported size.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>429</td><td>Too many requests. Wait for Retry-After seconds.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>500</td><td>The print system refused the job.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>401</td><td>Missing or wrong token.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>403</td><td>Request from a browser or another host.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr></table><h4>Example: Upload</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; -F file=@label.pdf -F size=4x6 http://127.0.0.1:<port>/v1/print</pre><h4>Example: Raw body</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; -H 'Content-Type: application/pdf' --data-binary @label.pdf 'http://127.0.0.1:<port>/v1/print?size=4x6&amp;filename=label.pdf'</pre><details><summary>Response example</summary><pre>{
+  &quot;action&quot;: &quot;countdown&quot;,
+  &quot;codesFound&quot;: 2,
+  &quot;codesMissing&quot;: [],
+  &quot;codesVerified&quot;: 2,
+  &quot;copies&quot;: 1,
+  &quot;created&quot;: &quot;<date>&quot;,
+  &quot;files&quot;: [
+    &quot;order-1234-label.pdf&quot;
+  ],
+  &quot;id&quot;: &quot;<uuid>&quot;,
+  &quot;labelDetails&quot;: [
+    {
+      &quot;codes&quot;: [
+        {
+          &quot;payload&quot;: &quot;1Z999AA10123456784&quot;,
+          &quot;scannable&quot;: true,
+          &quot;severity&quot;: &quot;ok&quot;,
+          &quot;symbology&quot;: &quot;QR&quot;
+        }
+      ],
+      &quot;fit&quot;: &quot;fill&quot;,
+      &quot;index&quot;: 0,
+      &quot;ink&quot;: &quot;crisp&quot;,
+      &quot;placement&quot;: &quot;fill, trimmed (trimmed to content), 100.0%, not turned&quot;,
+      &quot;rotated&quot;: false,
+      &quot;scalePercent&quot;: 100,
+      &quot;trimmed&quot;: true,
+      &quot;warnings&quot;: []
+    },
+    {
+      &quot;codes&quot;: [
+        {
+          &quot;payload&quot;: &quot;1Z999AA10123456784&quot;,
+          &quot;scannable&quot;: true,
+          &quot;severity&quot;: &quot;ok&quot;,
+          &quot;symbology&quot;: &quot;QR&quot;
+        }
+      ],
+      &quot;fit&quot;: &quot;fill&quot;,
+      &quot;index&quot;: 1,
+      &quot;ink&quot;: &quot;crisp&quot;,
+      &quot;placement&quot;: &quot;fill, trimmed (trimmed to content), 100.0%, not turned&quot;,
+      &quot;rotated&quot;: false,
+      &quot;scalePercent&quot;: 100,
+      &quot;trimmed&quot;: true,
+      &quot;warnings&quot;: []
+    }
+  ],
+  &quot;labels&quot;: 2,
+  &quot;printer&quot;: &quot;MUNBYN_ITPP941AP&quot;,
+  &quot;printerJobID&quot;: &quot;MUNBYN_ITPP941AP-42&quot;,
+  &quot;rule&quot;: &quot;Everything else&quot;,
+  &quot;size&quot;: &quot;4x6&quot;,
+  &quot;source&quot;: &quot;upload&quot;,
+  &quot;status&quot;: &quot;printed&quot;,
+  &quot;warnings&quot;: []
+}</pre></details></section>
+<section class="op" id="preview"><div class="line"><span class="verb post">POST</span><code class="path">/v1/preview</code><span class="summary">Preview labels</span></div><p>Same input as print. Returns each label as it would print, with the codes found and whether they still scan. Nothing prints.</p><h4>Parameters</h4><table><tr><td><code>format</code></td><td>query</td><td>json | png</td><td>json returns every label as base64; png returns one image.</td></tr><tr><td><code>index</code></td><td>query</td><td>integer</td><td>Label to return as PNG, from 0.</td></tr><tr><td><code>printer</code></td><td>query</td><td>string</td><td>Queue name or display name. Defaults to the default printer set in Peel Good Inc.</td></tr><tr><td><code>size</code></td><td>query</td><td>string</td><td>Label size like 4x6, 2.25x1.25 or 100x150mm. Defaults to the printer's size.</td></tr><tr><td><code>fit</code></td><td>query</td><td>fill | fit-page | direct | cover</td><td>Placement. fill: trims white margins and enlarges (or shrinks) the label to the edges; fit-page: prints the whole page as designed: no trim, never scaled up, scaled down only to fit, centred; direct: physical size, 1 mm on the page is 1 mm on the label (times scale): no trim, no auto-scaling, turned only to match the label's orientation, centred; what falls off the label is clipped and reported; cover: trims white margins and covers the label, cutting off what overflows. A value given here wins over the matching rule's, which wins over the printer's setting. Defaults to the printer's setting (fill unless changed). Older names still work: fit means fill, as-is means fit-page.</td></tr><tr><td><code>scale</code></td><td>query</td><td>number</td><td>Direct placement only: percent of physical size, 25 to 400. 100 prints 1 mm on the page as 1 mm on the label; 95 or 105 nudge it smaller or bigger. A value given here wins over the matching rule's, which wins over the printer's setting (100 unless changed).</td></tr><tr><td><code>rotate</code></td><td>query</td><td>auto | none | cw | ccw</td><td>auto turns the page when the placement needs it; none keeps it as drawn.</td></tr><tr><td><code>ink</code></td><td>query</td><td>auto | crisp | photo | halftone</td><td></td></tr><tr><td><code>snap</code></td><td>query</td><td>boolean</td><td>Fit barcodes to the printer's dot grid (default true): bars become whole dots, and the label ends up at most 5% smaller than without snapping. false prints codes at the size the placement gives them. A value given here wins over the matching rule's.</td></tr><tr><td><code>copies</code></td><td>query</td><td>integer</td><td></td></tr><tr><td><code>filename</code></td><td>query</td><td>string</td><td>Name for a raw body, shown in jobs.</td></tr></table><h4>Request body</h4><p><code>multipart/form-data</code> <a href="#schema-PrintUpload">PrintUpload</a></p><p><code>application/pdf</code> file</p><p><code>image/*</code> file</p><h4>Responses</h4><table><tr><td>200</td><td>Preview.</td><td><code>application/json</code> <a href="#schema-Preview">Preview</a><br><code>image/png</code> file</td></tr><tr><td>400</td><td>Bad options, no file, or a path instead of a file.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>404</td><td>No such printer.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>413</td><td>Too many files or pages, or a file is too large.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>415</td><td>Not a PDF, SVG or image.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>422</td><td>Unreadable file or unsupported size.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>429</td><td>Too many requests. Wait for Retry-After seconds.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>401</td><td>Missing or wrong token.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>403</td><td>Request from a browser or another host.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr></table><h4>Example: PNG</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; -F file=@label.pdf -o preview.png 'http://127.0.0.1:<port>/v1/preview?format=png&amp;index=0'</pre><h4>Example: JSON</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; -F file=@label.pdf http://127.0.0.1:<port>/v1/preview</pre><details><summary>Response example</summary><pre>{
+  &quot;action&quot;: &quot;countdown&quot;,
+  &quot;codesFound&quot;: 1,
+  &quot;codesMissing&quot;: [],
+  &quot;codesVerified&quot;: 1,
+  &quot;copies&quot;: 1,
+  &quot;images&quot;: [
+    {
+      &quot;codes&quot;: [
+        {
+          &quot;payload&quot;: &quot;1Z999AA10123456784&quot;,
+          &quot;scannable&quot;: true,
+          &quot;severity&quot;: &quot;ok&quot;,
+          &quot;symbology&quot;: &quot;QR&quot;
+        }
+      ],
+      &quot;fit&quot;: &quot;fill&quot;,
+      &quot;height&quot;: 1218,
+      &quot;index&quot;: 0,
+      &quot;ink&quot;: &quot;crisp&quot;,
+      &quot;placement&quot;: &quot;fill, trimmed (trimmed to content), 100.0%, not turned&quot;,
+      &quot;png&quot;: &quot;UE5H4oCm&quot;,
+      &quot;rotated&quot;: false,
+      &quot;scalePercent&quot;: 100,
+      &quot;trimmed&quot;: true,
+      &quot;warnings&quot;: [],
+      &quot;width&quot;: 812
+    }
+  ],
+  &quot;labels&quot;: 1,
+  &quot;printer&quot;: &quot;MUNBYN_ITPP941AP&quot;,
+  &quot;rule&quot;: &quot;Everything else&quot;,
+  &quot;size&quot;: &quot;4x6&quot;,
+  &quot;warnings&quot;: []
+}</pre></details></section>
+<section class="op" id="listJobs"><div class="line"><span class="verb get">GET</span><code class="path">/v1/jobs</code><span class="summary">List recent jobs</span></div><p>Jobs printed from HTTP uploads since Peel Good Inc. opened, newest first.</p><h4>Responses</h4><table><tr><td>200</td><td>Jobs.</td><td><code>application/json</code> array of <a href="#schema-Job">Job</a></td></tr><tr><td>401</td><td>Missing or wrong token.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr><tr><td>403</td><td>Request from a browser or another host.</td><td><code>application/json</code> <a href="#schema-Error">Error</a></td></tr></table><h4>Example</h4><pre>curl -s -H &quot;Authorization: Bearer $(cat ~/Library/Application\ Support/Peel\ Good/token)&quot; http://127.0.0.1:<port>/v1/jobs</pre><details><summary>Response example</summary><pre>[
+  {
+    &quot;action&quot;: &quot;countdown&quot;,
+    &quot;codesFound&quot;: 2,
+    &quot;codesMissing&quot;: [],
+    &quot;codesVerified&quot;: 2,
+    &quot;copies&quot;: 1,
+    &quot;created&quot;: &quot;<date>&quot;,
+    &quot;files&quot;: [
+      &quot;order-1234-label.pdf&quot;
+    ],
+    &quot;id&quot;: &quot;<uuid>&quot;,
+    &quot;labelDetails&quot;: [
+      {
+        &quot;codes&quot;: [
+          {
+            &quot;payload&quot;: &quot;1Z999AA10123456784&quot;,
+            &quot;scannable&quot;: true,
+            &quot;severity&quot;: &quot;ok&quot;,
+            &quot;symbology&quot;: &quot;QR&quot;
+          }
+        ],
+        &quot;fit&quot;: &quot;fill&quot;,
+        &quot;index&quot;: 0,
+        &quot;ink&quot;: &quot;crisp&quot;,
+        &quot;placement&quot;: &quot;fill, trimmed (trimmed to content), 100.0%, not turned&quot;,
+        &quot;rotated&quot;: false,
+        &quot;scalePercent&quot;: 100,
+        &quot;trimmed&quot;: true,
+        &quot;warnings&quot;: []
+      },
+      {
+        &quot;codes&quot;: [
+          {
+            &quot;payload&quot;: &quot;1Z999AA10123456784&quot;,
+            &quot;scannable&quot;: true,
+            &quot;severity&quot;: &quot;ok&quot;,
+            &quot;symbology&quot;: &quot;QR&quot;
+          }
+        ],
+        &quot;fit&quot;: &quot;fill&quot;,
+        &quot;index&quot;: 1,
+        &quot;ink&quot;: &quot;crisp&quot;,
+        &quot;placement&quot;: &quot;fill, trimmed (trimmed to content), 100.0%, not turned&quot;,
+        &quot;rotated&quot;: false,
+        &quot;scalePercent&quot;: 100,
+        &quot;trimmed&quot;: true,
+        &quot;warnings&quot;: []
+      }
+    ],
+    &quot;labels&quot;: 2,
+    &quot;printer&quot;: &quot;MUNBYN_ITPP941AP&quot;,
+    &quot;printerJobID&quot;: &quot;MUNBYN_ITPP941AP-42&quot;,
+    &quot;rule&quot;: &quot;Everything else&quot;,
+    &quot;size&quot;: &quot;4x6&quot;,
+    &quot;source&quot;: &quot;upload&quot;,
+    &quot;status&quot;: &quot;printed&quot;,
+    &quot;warnings&quot;: []
+  }
+]</pre></details></section>
+<h2>Docs</h2>
+<section class="op" id="openAPI"><div class="line"><span class="verb get">GET</span><code class="path">/openapi.json</code><span class="summary">Get this document</span></div><p>The OpenAPI 3.1 description of this API. No token needed. <em>No token needed.</em></p><h4>Responses</h4><table><tr><td>200</td><td>OpenAPI document.</td><td><code>application/json</code> object</td></tr></table><h4>Example</h4><pre>curl -s http://127.0.0.1:<port>/openapi.json</pre></section>
+<h2>Schemas</h2>
+<details class="schema" id="schema-Health"><summary>Health</summary><p></p><table><tr><td><code>status</code></td><td>ok</td><td>Always ok.</td></tr><tr><td><code>version</code></td><td>string</td><td>App version.</td></tr><tr><td><code>http</code></td><td>boolean</td><td>HTTP API is on.</td></tr><tr><td><code>mcp</code></td><td>boolean</td><td>MCP server is on.</td></tr><tr><td><code>port</code></td><td>integer</td><td>Port the server listens on.</td></tr></table></details>
+<details class="schema" id="schema-Printer"><summary>Printer</summary><p></p><table><tr><td><code>name</code></td><td>string</td><td>CUPS queue name. Use it to address the printer.</td></tr><tr><td><code>displayName</code></td><td>string</td><td>Name shown in the app.</td></tr><tr><td><code>model</code></td><td>string</td><td>Make and model.</td></tr><tr><td><code>isDefault</code></td><td>boolean</td><td>The default printer.</td></tr><tr><td><code>isLabelPrinter</code></td><td>boolean</td><td>A 4 in thermal printer (prints 1-bit labels).</td></tr><tr><td><code>state</code></td><td>idle | printing | stopped | unknown</td><td></td></tr><tr><td><code>size</code></td><td>string</td><td>Current label size, width x height in inches.</td></tr><tr><td><code>fit</code></td><td>fill | fit-page | direct | cover</td><td></td></tr><tr><td><code>ink</code></td><td>auto | crisp | photo | halftone</td><td></td></tr><tr><td><code>scale</code> <span class="opt">optional</span></td><td>number</td><td>Direct placement's scale, in percent.</td></tr><tr><td><code>darkness</code> <span class="opt">optional</span></td><td>integer</td><td>Zebra only, when set: added to the printer's own darkness for Peel Good's labels (^MD).</td></tr><tr><td><code>printSpeed</code> <span class="opt">optional</span></td><td>integer</td><td>Zebra only, when set: print speed for Peel Good's labels, in/s (^PR).</td></tr></table></details>
+<details class="schema" id="schema-Clip"><summary>Clip</summary><p>How far the page runs off each edge of the label, in mm, as the label prints. Absent when nothing is clipped.</p><table><tr><td><code>left</code></td><td>number</td><td>mm</td></tr><tr><td><code>right</code></td><td>number</td><td>mm</td></tr><tr><td><code>top</code></td><td>number</td><td>mm</td></tr><tr><td><code>bottom</code></td><td>number</td><td>mm</td></tr></table></details>
+<details class="schema" id="schema-Size"><summary>Size</summary><p></p><table><tr><td><code>size</code></td><td>string</td><td>Width x height in inches. Pass this as size.</td></tr><tr><td><code>display</code></td><td>string</td><td>Size as shown in the app.</td></tr><tr><td><code>widthInches</code></td><td>number</td><td></td></tr><tr><td><code>heightInches</code></td><td>number</td><td></td></tr><tr><td><code>source</code></td><td>printer | catalog</td><td>Reported by the printer, or a standard roll size.</td></tr><tr><td><code>supported</code></td><td>boolean</td><td>The printer can print this size.</td></tr><tr><td><code>reason</code> <span class="opt">optional</span></td><td>string</td><td>Why the size isn't supported.</td></tr><tr><td><code>current</code></td><td>boolean</td><td>The size set for this printer.</td></tr></table></details>
+<details class="schema" id="schema-PrintUpload"><summary>PrintUpload</summary><p>Up to 10 files, each sent as a part named file, up to 25 MB each and 50 pages in all. Every page of every file prints.</p><table><tr><td><code>file</code></td><td>array of file</td><td></td></tr><tr><td><code>printer</code> <span class="opt">optional</span></td><td>string</td><td></td></tr><tr><td><code>size</code> <span class="opt">optional</span></td><td>string</td><td></td></tr><tr><td><code>fit</code> <span class="opt">optional</span></td><td>fill | fit-page | direct | cover</td><td>Placement. fill: trims white margins and enlarges (or shrinks) the label to the edges; fit-page: prints the whole page as designed: no trim, never scaled up, scaled down only to fit, centred; direct: physical size, 1 mm on the page is 1 mm on the label (times scale): no trim, no auto-scaling, turned only to match the label's orientation, centred; what falls off the label is clipped and reported; cover: trims white margins and covers the label, cutting off what overflows. A value given here wins over the matching rule's, which wins over the printer's setting. Defaults to the printer's setting (fill unless changed). Older names still work: fit means fill, as-is means fit-page.</td></tr><tr><td><code>scale</code> <span class="opt">optional</span></td><td>number</td><td>Direct placement only: percent of physical size, 25 to 400. 100 prints 1 mm on the page as 1 mm on the label; 95 or 105 nudge it smaller or bigger. A value given here wins over the matching rule's, which wins over the printer's setting (100 unless changed).</td></tr><tr><td><code>rotate</code> <span class="opt">optional</span></td><td>auto | none | cw | ccw</td><td>auto turns the page when the placement needs it; none keeps it as drawn.</td></tr><tr><td><code>ink</code> <span class="opt">optional</span></td><td>auto | crisp | photo | halftone</td><td></td></tr><tr><td><code>snap</code> <span class="opt">optional</span></td><td>boolean</td><td>Fit barcodes to the printer's dot grid (default true): bars become whole dots, and the label ends up at most 5% smaller than without snapping. false prints codes at the size the placement gives them. A value given here wins over the matching rule's.</td></tr><tr><td><code>copies</code> <span class="opt">optional</span></td><td>integer</td><td></td></tr></table></details>
+<details class="schema" id="schema-Code"><summary>Code</summary><p></p><table><tr><td><code>symbology</code></td><td>string</td><td>QR, Code128, DataMatrix, and so on.</td></tr><tr><td><code>payload</code></td><td>string</td><td></td></tr><tr><td><code>scannable</code></td><td>boolean</td><td>Still decodes from the finished label.</td></tr><tr><td><code>severity</code> <span class="opt">optional</span></td><td>ok | caution | error</td><td></td></tr><tr><td><code>message</code> <span class="opt">optional</span></td><td>string</td><td></td></tr></table></details>
+<details class="schema" id="schema-Job"><summary>Job</summary><p></p><table><tr><td><code>id</code></td><td>string (uuid)</td><td></td></tr><tr><td><code>created</code></td><td>string (date-time)</td><td></td></tr><tr><td><code>source</code></td><td>upload</td><td>Files sent with the request.</td></tr><tr><td><code>status</code></td><td>printed | cancelled | failed | waiting</td><td>waiting: still counting down, or waiting for Print in the preview, when the reply was sent. List jobs to see how it ended.</td></tr><tr><td><code>files</code></td><td>array of string</td><td></td></tr><tr><td><code>printer</code></td><td>string</td><td></td></tr><tr><td><code>size</code></td><td>string</td><td></td></tr><tr><td><code>copies</code></td><td>integer</td><td></td></tr><tr><td><code>labels</code></td><td>integer</td><td>Labels per copy: one per page.</td></tr><tr><td><code>codesFound</code></td><td>integer</td><td>Barcodes and QR codes found on the source.</td></tr><tr><td><code>codesVerified</code></td><td>integer</td><td>Codes that still scan on the label.</td></tr><tr><td><code>codesMissing</code></td><td>array of string</td><td>Payloads of codes that won't scan.</td></tr><tr><td><code>warnings</code></td><td>array of string</td><td></td></tr><tr><td><code>printerJobID</code> <span class="opt">optional</span></td><td>string</td><td>Job id from the print system.</td></tr><tr><td><code>error</code> <span class="opt">optional</span></td><td>string</td><td></td></tr><tr><td><code>rule</code> <span class="opt">optional</span></td><td>string</td><td>The rule that matched, or Everything else.</td></tr><tr><td><code>action</code> <span class="opt">optional</span></td><td>countdown | review</td><td>countdown: prints after the countdown unless cancelled. review: waits for Print in the preview.</td></tr><tr><td><code>labelDetails</code> <span class="opt">optional</span></td><td>array of <a href="#schema-LabelInfo">LabelInfo</a></td><td>Per label, once composed.</td></tr></table></details>
+<details class="schema" id="schema-LabelInfo"><summary>LabelInfo</summary><p></p><table><tr><td><code>index</code></td><td>integer</td><td></td></tr><tr><td><code>ink</code></td><td>crisp | photo | halftone</td><td>The ink used. Auto picks one per label.</td></tr><tr><td><code>scalePercent</code></td><td>number</td><td>Source to label scale.</td></tr><tr><td><code>rotated</code></td><td>boolean</td><td></td></tr><tr><td><code>fit</code> <span class="opt">optional</span></td><td>fill | fit-page | direct | cover</td><td>The placement used.</td></tr><tr><td><code>clippedMM</code> <span class="opt">optional</span></td><td><a href="#schema-Clip">Clip</a></td><td></td></tr><tr><td><code>trimmed</code> <span class="opt">optional</span></td><td>boolean</td><td>White margins were cut off. Never in fit-page or direct.</td></tr><tr><td><code>placement</code> <span class="opt">optional</span></td><td>string</td><td>Mode, trim, scale and rotation in words, for example &quot;direct, whole page, no trim, 100.0%, turned clockwise, clipped 3.0 mm left/right, 3.0 mm top/bottom&quot;.</td></tr><tr><td><code>codes</code></td><td>array of <a href="#schema-Code">Code</a></td><td></td></tr><tr><td><code>warnings</code></td><td>array of string</td><td></td></tr></table></details>
+<details class="schema" id="schema-LabelPreview"><summary>LabelPreview</summary><p></p><table><tr><td><code>index</code></td><td>integer</td><td></td></tr><tr><td><code>ink</code></td><td>crisp | photo | halftone</td><td>The ink used. Auto picks one per label.</td></tr><tr><td><code>scalePercent</code></td><td>number</td><td>Source to label scale.</td></tr><tr><td><code>rotated</code></td><td>boolean</td><td></td></tr><tr><td><code>fit</code> <span class="opt">optional</span></td><td>fill | fit-page | direct | cover</td><td>The placement used.</td></tr><tr><td><code>clippedMM</code> <span class="opt">optional</span></td><td><a href="#schema-Clip">Clip</a></td><td></td></tr><tr><td><code>trimmed</code> <span class="opt">optional</span></td><td>boolean</td><td>White margins were cut off. Never in fit-page or direct.</td></tr><tr><td><code>placement</code> <span class="opt">optional</span></td><td>string</td><td>Mode, trim, scale and rotation in words, for example &quot;direct, whole page, no trim, 100.0%, turned clockwise, clipped 3.0 mm left/right, 3.0 mm top/bottom&quot;.</td></tr><tr><td><code>codes</code></td><td>array of <a href="#schema-Code">Code</a></td><td></td></tr><tr><td><code>warnings</code></td><td>array of string</td><td></td></tr><tr><td><code>width</code></td><td>integer</td><td>Pixels at printer resolution.</td></tr><tr><td><code>height</code></td><td>integer</td><td></td></tr><tr><td><code>png</code></td><td>string (byte)</td><td>PNG image, base64.</td></tr></table></details>
+<details class="schema" id="schema-Preview"><summary>Preview</summary><p></p><table><tr><td><code>printer</code></td><td>string</td><td></td></tr><tr><td><code>size</code></td><td>string</td><td></td></tr><tr><td><code>rule</code> <span class="opt">optional</span></td><td>string</td><td>The rule that matched, or Everything else.</td></tr><tr><td><code>copies</code></td><td>integer</td><td></td></tr><tr><td><code>action</code></td><td>countdown | review</td><td>What printing would do.</td></tr><tr><td><code>labels</code></td><td>integer</td><td></td></tr><tr><td><code>codesFound</code></td><td>integer</td><td></td></tr><tr><td><code>codesVerified</code></td><td>integer</td><td></td></tr><tr><td><code>codesMissing</code></td><td>array of string</td><td></td></tr><tr><td><code>warnings</code></td><td>array of string</td><td></td></tr><tr><td><code>images</code></td><td>array of <a href="#schema-LabelPreview">LabelPreview</a></td><td></td></tr></table></details>
+<details class="schema" id="schema-Error"><summary>Error</summary><p></p><table><tr><td><code>error</code></td><td>object</td><td></td></tr></table></details>
+</main>
+</body>
+</html>
+(no trailing newline)
+body-sha256: 64fc50d38bd1468a309c0aaf957cee2e3177e3cb062171bb217421b9c4fb63d9

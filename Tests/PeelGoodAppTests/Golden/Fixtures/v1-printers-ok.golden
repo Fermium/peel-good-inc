@@ -1,0 +1,39 @@
+request: GET /v1/printers
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+status: 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+[
+  {
+    "displayName" : "Mock Label Printer",
+    "fit" : "fill",
+    "ink" : "auto",
+    "isDefault" : true,
+    "isLabelPrinter" : true,
+    "model" : "Mock 4in Thermal",
+    "name" : "Mock_Label_Printer",
+    "size" : "4x6",
+    "state" : "idle"
+  },
+  {
+    "displayName" : "Mock Office Printer",
+    "fit" : "fill",
+    "ink" : "auto",
+    "isDefault" : false,
+    "isLabelPrinter" : false,
+    "model" : "Mock Laser",
+    "name" : "Mock_Office_Printer",
+    "size" : "4x6",
+    "state" : "idle"
+  }
+]
+(trailing newline)
+body-sha256: a14f16dc6f77d92cac863847f63584756cbc5b384fd67a3505b2a079ad34c16f

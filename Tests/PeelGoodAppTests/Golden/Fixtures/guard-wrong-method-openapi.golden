@@ -1,0 +1,21 @@
+request: PUT /openapi.json
+request-host: 127.0.0.1:<port>
+request-body: 
+status: 405
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "method_not_allowed",
+    "message" : "Use GET."
+  }
+}
+(trailing newline)
+body-sha256: 6fba1ffd06ecb16f2df9c38126b04be9278a1a2c5ee10dbd407f066a08983bfd

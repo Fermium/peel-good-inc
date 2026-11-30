@@ -4,3 +4,4 @@ Fixtures/
 .swiftpm/
 build/
 /screenshots/
+!Tests/PeelGoodAppTests/Golden/Fixtures/

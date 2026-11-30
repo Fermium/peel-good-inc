@@ -1,0 +1,23 @@
+request: POST /v1/print?filename=big.pdf
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-body: 26214401 bytes
+status: 413
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "file_too_large",
+    "message" : "big.pdf is larger than 25 MB."
+  }
+}
+(trailing newline)
+body-sha256: a4a081a8ed3f51f458fe655b33bdefedc7b343f56bcd8c81f29ece756065cf44

@@ -1,0 +1,26 @@
+request: POST /mcp
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Accept: application/json, text/event-stream
+request-header: Content-Type: application/json
+request-header: Origin: http://evil.example
+request-body: {"id":1,"jsonrpc":"2.0","method":"initialize","params":{"capabilities":{},"clientInfo":{"name":"golden","version":"1"},"protocolVersion":"2025-06-18"}}
+status: 403
+Content-Type: application/json
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : -32600,
+    "message" : "Invalid Request: Forbidden: Origin not allowed"
+  },
+  "id" : null,
+  "jsonrpc" : "2.0"
+}
+(no trailing newline)
