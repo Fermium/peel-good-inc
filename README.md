@@ -107,7 +107,7 @@ brew install --cask fermium/tap/peel-good-inc
 
 Or download the DMG from [Releases](https://github.com/fermium/peel-good-inc/releases).
 
-The app isn't signed by Apple (yet). The Homebrew cask clears the quarantine flag for you. With the DMG, Control-click the app and choose Open the first time.
+Releases are signed with the Developer ID and notarised by Apple, so they open without a warning. See [RELEASING.md](RELEASING.md).
 
 Needs macOS 15 or later. Tested on a MUNBYN ITPP941AP; it should work with any label printer macOS can print to over AirPrint or a CUPS driver.
 

@@ -1,4 +1,4 @@
-# Releasing Peel Good Inc. (draft)
+# Releasing Peel Good Inc.
 
 The bundle is `Peel Good Inc.app`: executable `Contents/MacOS/PeelGood`, bundle id `com.fermium.peelgood`
 (Share extension `.share`, CLI `.cli`, MCP relay `.mcp`), repo `peel-good-inc`, the `peelgood` CLI, and the
@@ -6,7 +6,7 @@ support/log folders `~/Library/{Application Support,Logs}/Peel Good`. On first l
 folders and copies the UserDefaults of the old name's bundle id over (see `Sources/PeelGoodApp/DefaultsMigration.swift`).
 
 Drafts for copying into the `peelgood` repo (`.github/`, `scripts/`) and a separate
-`homebrew-tap` repo. Nothing here has run against real credentials yet.
+`homebrew-tap` repo.
 
 ```
 .github/workflows/release.yml   tag v1.2.3 -> build -> sign -> notarize -> DMG/zip -> Release -> bump tap
@@ -59,14 +59,24 @@ entitlements. `com.apple.security.print` and `network.server` only apply to sand
 
 | Secret | Value |
 |---|---|
-| `MACOS_CERTIFICATE_P12_BASE64` | base64 of the exported .p12 |
-| `MACOS_CERTIFICATE_PASSWORD` | the .p12 export password |
-| `MACOS_SIGN_IDENTITY` | `Developer ID Application: Fermium LABS … (TEAMID)` (exact `security find-identity` name) |
-| `ASC_API_KEY_P8_BASE64` | base64 of `AuthKey_XXXX.p8` |
-| `ASC_API_KEY_ID` | Key ID, e.g. `ABC123DEFG` |
-| `ASC_API_ISSUER_ID` | Issuer UUID |
+| `DEVELOPER_ID_P12` | org secret: base64 .p12 of **Developer ID Application: Fermium LTD (26GT67Z7CV)** |
+| `DEVELOPER_ID_P12_PASSWORD` | org secret: its password |
+| `NOTARY_KEY_P8` | org secret: base64 of the App Store Connect API key `AuthKey_LK47Z2W726.p8` |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | org secrets: that key's id and issuer |
 | `TAP_GITHUB_TOKEN` | the fine-grained PAT from step 5 |
-| `SPARKLE_ED_KEY` | the EdDSA key that signs updates: `generate_keys --account peel-good-inc -x key` from Sparkle's `bin`, then `gh secret set SPARKLE_ED_KEY < key` and delete the file. Without it a release is a download only, not offered as an update |
+| `SPARKLE_ED_KEY` | repo secret: this app's EdDSA key that signs updates (`generate_keys --account peel-good-inc` in Davide's keychain). It matches `SUPublicEDKey` in `scripts/info-plists.sh` |
+
+The five signing secrets are Fermium org secrets shared with the six Mac app repos. The workflow signs with the
+identity's SHA-1, read from the imported keychain, so no secret has to spell its name. A tag without them fails
+instead of publishing an ad hoc build. Run the workflow by hand (Actions > release > Run workflow) to sign and
+notarise a test build without releasing it.
+
+The Developer ID certificate expires on 30 Dec 2027. Renew it in the Apple Developer account (Fermium LTD), export
+the .p12 with a new password and set the two `DEVELOPER_ID_P12*` org secrets again.
+
+Launch a build from an agent or script with a clean environment, so it outlives the session that started it:
+
+    env -i HOME=$HOME USER=$USER LOGNAME=$LOGNAME PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=$TMPDIR /usr/bin/open -a "/Applications/Peel Good Inc.app"
 
 The workflow generates the temporary keychain's password at random, so it needs no secret.
 Optionally, move the secrets into a protected `release` environment that only accepts `v*` tags.
@@ -99,28 +109,3 @@ brew uninstall --zap --cask peel-good-inc            # also removes prefs, logs,
 
 Without Homebrew, download `PeelGoodInc-x.y.z.dmg` from Releases and drag the app to Applications.
 Users who only want the CLI, built from source: `brew install fermium/tap/peelgood`.
-
-## Without an Apple Developer account (fallback)
-
-If the signing secrets are missing, the workflow still builds an **ad hoc** signed DMG/zip,
-publishes it as a *pre-release* and skips the tap bump. The UX cost is real:
-
-- Gatekeeper blocks the first launch ("Apple could not verify…"). On macOS 15+ there is no
-  right-click > Open bypass any more. Users must open System Settings > Privacy & Security >
-  "Open Anyway" and authenticate, or run `xattr -dr com.apple.quarantine "/Applications/Peel Good Inc.app"`.
-- Homebrew 5 deprecated `--no-quarantine`, and it has said it will disable casks in its
-  official repo that fail Gatekeeper (September 2026). A personal tap can still ship an
-  unsigned cask, but it needs a `caveats` block telling users to do the steps above.
-  Expect Homebrew to tighten this further.
-- Ad hoc signatures change on every build, so TCC permissions (Files and Folders for watched
-  folders) may be asked for again after each update.
-
-A fallback cask would add:
-
-```ruby
-  caveats <<~EOS
-    Peel Good Inc. is not notarized. On first launch, open System Settings > Privacy & Security
-    and click "Open Anyway", or run:
-      xattr -dr com.apple.quarantine "#{appdir}/Peel Good Inc.app"
-  EOS
-```

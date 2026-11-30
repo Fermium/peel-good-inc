@@ -1,15 +1,17 @@
 cask "peel-good-inc" do
-  version "0.1.0"
-  sha256 "de601464c8e26562751b1f35005c849266a7bf5b4abfadecc4fed5da489d78c0"
+  version "0.7.3"
+  sha256 "2767ff268fa4c0b7f802188a761a015cfd5f8feb27406cdbe0e7d79dfacabb5d"
 
-  url "https://github.com/fermium/peel-good-inc/releases/download/v#{version}/PeelGoodInc-#{version}.dmg"
+  url "https://fermium.ltd.uk/apps/peel-good-inc/releases/#{version}/PeelGoodInc-#{version}.dmg"
   name "Peel Good Inc."
   desc "Menu bar app that prints any PDF, SVG or image as a thermal printer label"
-  homepage "https://github.com/fermium/peel-good-inc"
+  homepage "https://fermium.ltd.uk/apps/peel-good-inc/"
 
   livecheck do
-    url :url
-    strategy :github_latest
+    url "https://fermium.ltd.uk/apps/peel-good-inc/latest.json"
+    strategy :json do |json|
+      json["version"]
+    end
   end
 
   depends_on macos: :sequoia
@@ -22,14 +24,6 @@ cask "peel-good-inc" do
   bash_completion "#{appdir}/Peel Good Inc.app/Contents/Resources/completions/peelgood.bash"
   zsh_completion "#{appdir}/Peel Good Inc.app/Contents/Resources/completions/_peelgood"
   fish_completion "#{appdir}/Peel Good Inc.app/Contents/Resources/completions/peelgood.fish"
-
-  # Not notarized yet: clear the quarantine flag so Gatekeeper lets the ad hoc signed app open.
-  postflight_steps do
-    run "/usr/bin/xattr",
-        args:           ["-dr", "com.apple.quarantine", "{{appdir}}/Peel Good Inc.app"],
-        writable_paths: ["Peel Good Inc.app"],
-        writable_base:  :appdir
-  end
 
   # com.fermiumlabs.labelize and the Labelize folders: the old name, from before the rename.
   uninstall quit: [
@@ -51,9 +45,4 @@ cask "peel-good-inc" do
     "~/Library/Saved Application State/com.fermium.peelgood.savedState",
     "~/Library/Saved Application State/com.fermiumlabs.labelize.savedState", # old name
   ]
-
-  caveats <<~EOS
-    Peel Good Inc. isn't notarized by Apple yet. This cask removes the quarantine
-    flag after installing so the app opens normally.
-  EOS
 end
