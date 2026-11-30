@@ -108,7 +108,7 @@ final class CommandInstaller: ObservableObject {
                 try? link(src, at: "\(folder)/\((file as NSString).lastPathComponent)")
             }
             failed = false
-            message = dir == Self.userDir ? "Installed in ~/.local/bin." : "Installed in \(dir)."
+            message = dir == Self.userDir ? "Installed in ~/.local/bin" : "Installed in \(dir)"
         } catch {
             failed = true
             message = error.localizedDescription
@@ -124,7 +124,7 @@ final class CommandInstaller: ObservableObject {
             for (sub, file) in Self.extras { removeIfOurs("\(prefix)/\(sub)/\((file as NSString).lastPathComponent)") }
         }
         failed = false
-        message = "Uninstalled."
+        message = "Uninstalled"
         refresh()
     }
 
@@ -140,11 +140,11 @@ final class CommandInstaller: ObservableObject {
         let fm = FileManager.default
         if let existing = try? fm.destinationOfSymbolicLink(atPath: path) {
             guard existing.contains(".app/Contents/") else {
-                throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "\(path) belongs to something else. Remove it first."])
+                throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "Remove \(path) first: it belongs to something else"])
             }
             try fm.removeItem(atPath: path)
         } else if fm.fileExists(atPath: path) {
-            throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "\(path) belongs to something else. Remove it first."])
+            throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "Remove \(path) first: it belongs to something else"])
         }
         try fm.createSymbolicLink(atPath: path, withDestinationPath: source)
     }
@@ -182,8 +182,8 @@ struct CLIPane: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(installer.needsAdmin
-                 ? "Links peelgood in ~/.local/bin. To install for all users instead, use the Terminal command shown below."
-                 : "Links peelgood in \(installer.targetDir).")
+                 ? "Links peelgood in ~/.local/bin\nTo install for all users instead, use the Terminal command shown below"
+                 : "Links peelgood in \(installer.targetDir)")
         }
     }
 
@@ -231,10 +231,10 @@ struct CLIPane: View {
     }
 
     private var footer: String {
-        if installer.helper == nil { return "This build doesn't include the command. Build the app with scripts/make-app.sh." }
-        if installer.homebrew { return "Installed with Homebrew, with the man page and completions. Updates with the cask." }
-        if installer.caskInstalled { return "The Homebrew version installed doesn't include peelgood yet. Install links it in ~/.local/bin; brew upgrade takes over later." }
-        return "Use peelgood in Terminal. It uses the printer and settings chosen here."
+        if installer.helper == nil { return "This build doesn't include the command\nBuild the app with scripts/make-app.sh" }
+        if installer.homebrew { return "Installed with Homebrew, with the man page and completions\nUpdates with the cask" }
+        if installer.caskInstalled { return "The Homebrew version installed doesn't include peelgood yet\nInstall links it in ~/.local/bin, and brew upgrade takes over later" }
+        return "Use peelgood in Terminal with the printer and settings chosen here"
     }
 
     // MARK: Manual
@@ -255,7 +255,7 @@ struct CLIPane: View {
         } header: {
             Text("Manual")
         } footer: {
-            Text("Run peelgood help, or man peelgood, for the same text in Terminal.")
+            Text("Run peelgood help, or man peelgood, for the same text in Terminal")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -270,7 +270,7 @@ struct CLIPane: View {
         } header: {
             Text("Shell Completion")
         } footer: {
-            Text("Tab completes commands, options, printers and sizes.").font(.callout).foregroundStyle(.secondary)
+            Text("Tab completes commands, options, printers and sizes").font(.callout).foregroundStyle(.secondary)
         }
     }
 }

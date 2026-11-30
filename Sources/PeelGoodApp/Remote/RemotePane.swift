@@ -38,7 +38,7 @@ struct RemotePane: View {
             if let source = remote.sources.first(where: { $0.id == selection }) {
                 RemoteDetail(remote: remote, source: source).id(source.id)
             } else {
-                Text(remote.sources.isEmpty ? "Add an S3 bucket, a URL or an event stream to get labels from it." : "No source selected")
+                Text(remote.sources.isEmpty ? "Add an S3 bucket, a URL or an event stream to get labels from it" : "No source selected")
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -59,7 +59,7 @@ struct RemotePane: View {
         if live?.status.lastError != nil || live?.status.streamError != nil { return "Error" }
         if live?.status.printerProblem != nil { return "Waiting for the printer" }
         let waiting = live?.entries.filter { [.waiting, .held, .unclear, .failed].contains($0.state) }.count ?? 0
-        if waiting > 0 { return "\(waiting) label\(waiting == 1 ? " needs" : "s need") you" }
+        if waiting > 0 { return "\(waiting) label\(waiting == 1 ? "" : "s") waiting" }
         return live?.status.lastCheck == nil ? "Starting" : "Watching"
     }
 
@@ -67,7 +67,7 @@ struct RemotePane: View {
         guard let id = selection, let source = remote.sources.first(where: { $0.id == id }) else { return }
         let alert = NSAlert()
         alert.messageText = "Remove \(source.name)?"
-        alert.informativeText = "Peel Good stops checking it, and deletes its key, its history and any labels still waiting. Your files on the source stay where they are."
+        alert.informativeText = "Peel Good stops checking it, and deletes its key, its history and any labels still waiting\nYour files on the source stay where they are"
         alert.addButton(withTitle: "Remove")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -99,27 +99,27 @@ private struct RemoteDetail: View {
                 }
                 if let encryption = source.encryption {
                     LabeledContent("This Mac's key") { MacKey(key: encryption.macKey) }
-                    Text("Peel Good only accepts labels encrypted by the paired sender.")
+                    Text("Peel Good only accepts labels encrypted by the paired sender")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 LabeledContent("Status", value: statusText)
                 if live.status.skippedOnFirstCheck > 0 {
-                    Text("Peel Good skipped the \(live.status.skippedOnFirstCheck) \(sendsJobs ? "jobs" : "files") already there.")
+                    Text("Peel Good skipped the \(live.status.skippedOnFirstCheck) \(sendsJobs ? "jobs" : "files") already there")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 if let error = live.status.lastError ?? live.status.streamError {
                     Text(error).font(.callout).foregroundStyle(.red)
                 }
                 if live.status.rejectedJobs > 0 {
-                    Text("Peel Good skipped \(live.status.rejectedJobs) job\(live.status.rejectedJobs == 1 ? "" : "s"). Each job needs an ID of 1 to 256 letters, digits, -, _ or ., a url or content_base64, and copies from 1 to 100.")
+                    Text("Peel Good skipped \(live.status.rejectedJobs) job\(live.status.rejectedJobs == 1 ? "" : "s")\nEach job needs an ID of 1 to 256 letters, digits, -, _ or ., a url or content_base64, and copies from 1 to 100")
                         .font(.callout).foregroundStyle(.red)
                 }
                 if case .http(let http) = source.kind, http.jobsURL == nil {
-                    Text("With only a stream, Peel Good can miss labels sent while this Mac is off, unless the stream replays them.")
+                    Text("With only a stream, Peel Good can miss labels sent while this Mac is off, unless the stream replays them")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Toggle("Pause", isOn: Binding(get: { source.isPaused }, set: { remote.setPaused($0, source.id) }))
-                Text("Your rules choose the printer, size\(sendsCopies ? " and copies, unless a job sets its own" : " and copies"). To print without asking, add a rule: set How it arrives to “From a remote source” and When a file matches to Print.")
+                Text("Your rules choose the printer, size\(sendsCopies ? " and copies, unless a job sets its own" : " and copies")\nTo print without asking, add a rule: set How it arrives to “From a remote source” and When a file matches to Print")
                     .font(.callout).foregroundStyle(.secondary)
                 HStack {
                     Spacer()
@@ -127,7 +127,7 @@ private struct RemoteDetail: View {
                     Button("Check Now") { remote.checkNow(source.id) }.disabled(source.isPaused)
                 }
             }
-            list("Waiting for you", [.waiting], all: true) { e in
+            list("Waiting", [.waiting], all: true) { e in
                 Button("Print") { remote.printNow(e.id, source: source.id) }
                 Button("Discard") { remote.discard(e.id, source: source.id) }
             }
@@ -280,11 +280,11 @@ struct AddRemoteSheet: View {
     }
 
     private var explanation: String {
-        let direction = "It connects out from this Mac, and nothing connects in."
+        let direction = "It connects out from this Mac, and nothing connects in"
         return switch current {
-        case .bucket: "Peel Good checks the bucket every 30 seconds, and treats each new file under the prefix as a label. It needs permission to list and read only. \(direction)"
-        case .url: "Peel Good fetches this URL every 30 seconds. The URL can serve a list of jobs or a label file. \(direction)"
-        case .stream: "Peel Good stays connected to this Server-Sent Events URL and picks up each label event. \(direction)"
+        case .bucket: "Peel Good checks the bucket every 30 seconds, and treats each new file under the prefix as a label\nIt needs permission to list and read only\n\(direction)"
+        case .url: "Peel Good fetches this URL every 30 seconds\nThe URL can serve a list of jobs or a label file\n\(direction)"
+        case .stream: "Peel Good stays connected to this Server-Sent Events URL and picks up each label event\n\(direction)"
         }
     }
 
@@ -338,12 +338,12 @@ struct AddRemoteSheet: View {
                 if encrypted {
                     LabeledContent("This Mac's key") { MacKey(key: macKey) }
                     TextField("Sender's key", text: $senderKey, prompt: Text("The sender's public key"))
-                    Text("Give the sender this Mac's key. Peel Good then refuses anything this sender didn't encrypt.")
+                    Text("Give the sender this Mac's key\nPeel Good then refuses anything this sender didn't encrypt")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if current == .stream {
-                Text("With only a stream, Peel Good can miss labels sent while this Mac is off, unless the stream replays them.")
+                Text("With only a stream, Peel Good can miss labels sent while this Mac is off, unless the stream replays them")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let message { Text(message).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }

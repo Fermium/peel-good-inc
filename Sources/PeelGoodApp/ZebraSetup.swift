@@ -65,7 +65,7 @@ enum ZebraSetup {
     private static func askToAdd(title: String) async -> NSApplication.ModalResponse {
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = "Add it to Peel Good Inc. to print labels on it. You can turn off this search in Settings › General."
+        alert.informativeText = "Add it to Peel Good Inc. to print labels on it\nYou can turn off this search in Settings › General"
         alert.addButton(withTitle: "Add")
         alert.addButton(withTitle: "Not Now")
         alert.addButton(withTitle: "Ignore This Printer")
@@ -113,7 +113,7 @@ enum ZebraSetup {
         let alert = NSAlert()
         alert.messageText = "Move the offset to \(printer.displayName)?"
         alert.informativeText = "The printer saves it in its own settings, so labels from every app on every Mac move by "
-            + String(format: "%.1f mm across and %.1f mm down. Peel Good's offset goes back to zero.", nudge.x, nudge.y)
+            + String(format: "%.1f mm across and %.1f mm down\nPeel Good's offset goes back to zero", nudge.x, nudge.y)
         alert.addButton(withTitle: "Move to Printer")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }

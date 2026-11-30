@@ -128,7 +128,7 @@ struct GeneralPane: View {
                     Text("Show preview").tag(-1.0)
                 }
             } footer: {
-                Text("Hold a file over the icon to pick another printer. Hold ⌥ to show the preview.")
+                Text("Hold a file over the icon to pick another printer\nHold ⌥ to show the preview")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {
@@ -147,11 +147,11 @@ struct GeneralPane: View {
                 }
                 Toggle(isOn: Binding(get: { store.virtualPrinter }, set: { store.virtualPrinter = $0 })) {
                     Text("Add a Peel Good Inc. printer")
-                    Text("Any app can print to it, and each document follows your rules. Works while Peel Good is open.")
+                    Text("Any app can print to it, and each document follows your rules\nWorks while Peel Good is open")
                 }
                 Toggle(isOn: Binding(get: { store.showInPrintDialog }, set: { store.showInPrintDialog = $0 })) {
                     Text("Show in the Print dialog's PDF menu")
-                    Text("Adds “\(PDFServices.title)” to the PDF menu.")
+                    Text("Adds “\(PDFServices.title)” to the PDF menu")
                 }
                 .disabled(PDFServices.app == nil)
                 Toggle("Look for Zebra printers when Peel Good starts",
@@ -216,7 +216,7 @@ struct GeneralPane: View {
             } header: {
                 Text("History")
             } footer: {
-                Text("Copies of printed labels, used for Reprint Last Label.")
+                Text("Copies of printed labels, used for Reprint Last Label")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -237,7 +237,7 @@ struct GeneralPane: View {
     private func deleteHistory() {
         let alert = NSAlert()
         alert.messageText = "Delete all printed labels?"
-        alert.informativeText = "Reprint Last Label won't work until you print again."
+        alert.informativeText = "Reprint Last Label won't work until you print again"
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
         alert.buttons[0].hasDestructiveAction = true
@@ -318,7 +318,7 @@ struct PrintersPane: View {
         if p.speaksZPL {
             let alert = NSAlert()
             alert.messageText = "Forget \(p.displayName)?"
-            alert.informativeText = "Peel Good Inc. stops printing to it and forgets its settings here. The printer isn't changed."
+            alert.informativeText = "Peel Good Inc. stops printing to it and forgets its settings here\nThe printer isn't changed"
             alert.addButton(withTitle: "Forget")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -328,7 +328,7 @@ struct PrintersPane: View {
         }
         let alert = NSAlert()
         alert.messageText = "Remove \(p.displayName)?"
-        alert.informativeText = "Hiding keeps the printer on your Mac. Removing deletes it from every app."
+        alert.informativeText = "Hiding keeps the printer on your Mac\nRemoving deletes it from every app"
         alert.addButton(withTitle: "Hide")
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Remove from Mac…")
@@ -391,14 +391,14 @@ struct PrinterDetail: View {
                     ForEach(FitMode.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .help(store.fit(for: printer).help.prefix(1).uppercased() + store.fit(for: printer).help.dropFirst() + ".")
+                .help(store.fit(for: printer).help.prefix(1).uppercased() + store.fit(for: printer).help.dropFirst())
                 if store.fit(for: printer) == .direct {
                     LabeledContent("Scale") {
                         NumberField(value: Binding(get: { store.scale(for: printer) },
                                                    set: { store.setScale(min(max($0, Limits.scalePercent.lowerBound), Limits.scalePercent.upperBound), for: printer) }),
                                     range: Limits.scalePercent, step: 1, decimals: 0, unit: "%")
                     }
-                    .help("100% prints 1 mm on the page as 1 mm on the label.")
+                    .help("100% prints 1 mm on the page as 1 mm on the label")
                 }
             }
             if printer.isLabelPrinter {
@@ -460,7 +460,7 @@ struct PrinterDetail: View {
                 LabeledContent("Vertical offset") { mmField(\.y) }
                 if printer.speaksZPL {
                     HStack {
-                        Text("The offset applies to Peel Good's labels. The printer can store it for every app.")
+                        Text("The offset applies to Peel Good's labels\nThe printer can store it for every app")
                             .font(.callout).foregroundStyle(.secondary)
                         Spacer()
                         Button("Move to Printer…") { ZebraSetup.moveCalibrationToPrinter(printer, store: store) }
@@ -479,7 +479,7 @@ struct PrinterDetail: View {
                         Text("Printer's setting").tag(Int?.none)
                         ForEach(Array(Limits.printSpeed), id: \.self) { Text("\($0) in/s").tag(Int?.some($0)) }
                     }
-                    Text("Applied while printing, then reset. Not saved to the printer.")
+                    Text("Applied while printing, then reset, and never saved to the printer")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             } header: {
@@ -532,14 +532,14 @@ struct AddZebraSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add Zebra Printer").font(.headline)
-            Text("Peel Good Inc. prints to Zebras on USB and on your network directly, in ZPL.")
+            Text("Peel Good Inc. prints to Zebras on USB and on your network directly, in ZPL")
                 .font(.callout).foregroundStyle(.secondary)
             GroupBox {
                 VStack(alignment: .leading, spacing: 6) {
                     if scanning {
                         HStack { ProgressView().controlSize(.small); Text("Looking on USB and your network…").foregroundStyle(.secondary) }
                     } else if found.isEmpty && onUSB.isEmpty {
-                        Text("No Zebras answered. Type the printer's address below.").foregroundStyle(.secondary)
+                        Text("No Zebras answered\nType the printer's address below").foregroundStyle(.secondary)
                     }
                     ForEach(onUSB, id: \.id) { c in
                         HStack {
@@ -572,7 +572,7 @@ struct AddZebraSheet: View {
                 .padding(4)
             }
             HStack {
-                TextField("Address, e.g. 192.168.1.50", text: $host).onSubmit { add(host) }
+                TextField("Address, such as 192.168.1.50", text: $host).onSubmit { add(host) }
                 Button("Add") { add(host) }.disabled(host.trimmingCharacters(in: .whitespaces).isEmpty || adding)
             }
             if let error { Text(error).font(.callout).foregroundStyle(.red) }

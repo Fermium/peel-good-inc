@@ -44,7 +44,7 @@ struct RuleEditorView: View {
             Divider()
             HStack {
                 if !draft.incompleteConditions.isEmpty {
-                    Label("Fill in or remove the marked conditions.", systemImage: "exclamationmark.triangle.fill")
+                    Label("Fill in or remove the marked conditions", systemImage: "exclamationmark.triangle.fill")
                         .font(.callout).foregroundStyle(.orange)
                 }
                 Spacer()
@@ -244,11 +244,11 @@ struct OutcomeSections: View {
                         }
                     }
                 }
-                .help("100% prints 1 mm on the page as 1 mm on the label.")
+                .help("100% prints 1 mm on the page as 1 mm on the label")
             }
 
             Toggle("Snap barcodes to the printer's dots", isOn: Binding(get: { outcome.snap ?? true }, set: { outcome.snap = $0 ? nil : false }))
-                .help("Lines barcode bars up with the printer's dots.")
+                .help("Lines barcode bars up with the printer's dots")
 
             Picker("Ink", selection: $outcome.ink) {
                 Text(inherited { $0.ink.title }).tag(InkMode?.none)
@@ -289,7 +289,7 @@ struct OutcomeSections: View {
                     Text("Custom").tag(TagMode.custom)
                 }
                 if !general.on {
-                    Text("Finder tags are off in General.").font(.caption).foregroundStyle(.secondary)
+                    Text("Finder tags are off in General").font(.caption).foregroundStyle(.secondary)
                 }
             }
             if let tag = outcome.tag.custom {
@@ -322,10 +322,10 @@ struct OutcomeSections: View {
 
     private var actionNote: String {
         switch outcome.action {
-        case nil: "Follows Before printing in General. Files in watched folders follow New files."
-        case .print?: "You can still cancel during the countdown."
-        case .review?: "Check the labels, then click Print."
-        case .ask?: "Files in watched folders send a notification. Other files show the preview."
+        case nil: "Follows Before printing in General\nFiles in watched folders follow New files"
+        case .print?: "You can still cancel during the countdown"
+        case .review?: "Check the labels, then click Print"
+        case .ask?: "Files in watched folders send a notification\nOther files show the preview"
         }
     }
 }

@@ -253,7 +253,7 @@ extension Zebra {
 
         func query(_ command: String, timeout: TimeInterval, quiet: TimeInterval, done: ([UInt8]) -> Bool) throws -> String {
             let reply = try transfer.withLock { try ask(command, timeout: timeout, quiet: quiet, done: done) }
-            guard !reply.isEmpty else { throw Failed(description: "\(label) didn't answer. Its print head may be open, or it may be out of labels") }
+            guard !reply.isEmpty else { throw Failed(description: "\(label) didn't answer\nIts print head may be open, or it may be out of labels") }
             return String(decoding: reply, as: UTF8.self)
         }
 
@@ -283,7 +283,7 @@ extension Zebra {
                 var sent = 0
                 var lastProgress = Date()
                 func cutOff(_ what: String) -> Failed {
-                    Failed(description: "\(what). Check what printed before you print again")
+                    Failed(description: "\(what)\nCheck what printed before you print again")
                 }
                 while sent < data.count {
                     let chunk = NSMutableData(data: data.subdata(in: sent..<min(sent + Self.chunkSize, data.count)))

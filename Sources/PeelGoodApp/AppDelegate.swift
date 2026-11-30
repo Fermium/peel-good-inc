@@ -302,7 +302,7 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
             guard let plan = try? await JobFlow.plan(files, trigger: trigger, store: store, engine: .shared, forcedPrinter: forcedPrinter,
                                                      review: review, action: override) else {
                 Log.error(.rules, "no printer for \(first.lastPathComponent)")
-                await ModalAlert.show(NSError(domain: "PeelGood", code: 1, userInfo: [NSLocalizedDescriptionKey: "No label printer found."]))
+                await ModalAlert.show(NSError(domain: "PeelGood", code: 1, userInfo: [NSLocalizedDescriptionKey: "No label printer found"]))
                 return
             }
             // Files that turn up on their own ask first, with a notification.
@@ -484,7 +484,7 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
         guard !remote.sources.isEmpty else { return }
         menu.addItem(.separator())
         let waiting = remote.waitingCount
-        if waiting > 0 { menu.addItem(item("\(waiting) Remote Label\(waiting == 1 ? " Needs" : "s Need") You…", #selector(showRemote), "", symbol: "tray.and.arrow.down")) }
+        if waiting > 0 { menu.addItem(item("\(waiting) Remote Label\(waiting == 1 ? "" : "s") Waiting…", #selector(showRemote), "", symbol: "tray.and.arrow.down")) }
         let paused = remote.sources.allSatisfy(\.isPaused)
         menu.addItem(item(paused ? "Resume Remote Sources" : "Pause Remote Sources", #selector(toggleRemote), "", symbol: paused ? "play" : "pause"))
     }
