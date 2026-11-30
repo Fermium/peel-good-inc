@@ -118,7 +118,7 @@ private actor IPPConnection {
         let keepAlive = headers["connection"]?.lowercased() != "close"
         guard IPPServer.isLocal(headers, port: VirtualPrinter.port) else {
             Log.warning(.app, "printer: refused a request (Host \(headers["host"] ?? "missing")\(headers["origin"] != nil ? ", from a web page" : ""))")
-            try await respond(status: "403 Forbidden", type: "text/plain", body: Data("Only this Mac can print here.\n".utf8), keepAlive: false)
+            try await respond(status: "403 Forbidden", type: "text/plain", body: Data("Only this Mac can print here\n".utf8), keepAlive: false)
             return false
         }
         if headers["expect"]?.lowercased() == "100-continue" { try await send(Data("HTTP/1.1 100 Continue\r\n\r\n".utf8)) }
@@ -136,7 +136,7 @@ private actor IPPConnection {
 
         guard parts[0] == "POST", headers["content-type"]?.hasPrefix("application/ipp") == true,
               let request = try? IPPCodec.decode(body) else {
-            let text = Data("\(VirtualPrinter.name) prints PDFs sent here over IPP.\n".utf8)
+            let text = Data("\(VirtualPrinter.name) prints PDFs sent here over IPP\n".utf8)
             try await respond(status: parts[0] == "GET" ? "200 OK" : "400 Bad Request", type: "text/plain", body: text, keepAlive: keepAlive)
             return keepAlive
         }

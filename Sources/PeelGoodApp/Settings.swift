@@ -4,7 +4,6 @@ import PeelGoodCore
 import ServiceManagement
 import SwiftUI
 
-/// A standard toolbar-style Settings window: one tab per pane, title follows the tab.
 @MainActor
 final class SettingsWindowController {
     private let store: Store
@@ -16,7 +15,6 @@ final class SettingsWindowController {
         self.testLabel = testLabel
     }
 
-    /// Opens Settings, optionally on a tab by its title ("API").
     func show(tab title: String? = nil) {
         if window == nil {
             let tabs = NSTabViewController()
@@ -27,7 +25,7 @@ final class SettingsWindowController {
             tabs.addTabViewItem(tab("Remote", "tray.and.arrow.down", RemotePane(remote: .shared)))
             tabs.addTabViewItem(tab("API", "point.3.connected.trianglepath.dotted", APIPane(api: .shared)))
             tabs.addTabViewItem(tab("CLI", "terminal", CLIPane()))
-            tabs.addTabViewItem(tab("About", "info.circle", AboutView(updater: Updater.current)))
+            tabs.addTabViewItem(tab("About", "info.circle", About.view()))
             let window = NSWindow(contentViewController: tabs)
             window.styleMask = [.titled, .closable]
             window.toolbarStyle = .preference
@@ -48,8 +46,8 @@ final class SettingsWindowController {
 
     private func tab<V: View>(_ title: String, _ symbol: String, _ view: V) -> NSTabViewItem {
         let host = NSHostingController(rootView: view)
-        host.title = title   // the window shows the selected tab's title
-        host.sizingOptions = .preferredContentSize   // each tab sizes the window to fit
+        host.title = title
+        host.sizingOptions = .preferredContentSize
         let item = NSTabViewItem(viewController: host)
         item.label = title
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
@@ -57,8 +55,6 @@ final class SettingsWindowController {
     }
 }
 
-/// A menu bar app can't reliably come to the front, so it acts as a regular app
-/// while any of its windows is open.
 @MainActor
 enum AppWindows {
     static func bringToFront(_ window: NSWindow?) {
@@ -76,11 +72,6 @@ enum AppWindows {
     }
 }
 
-// MARK: General
-
-/// Default printer, what happens before and after printing, and the saved labels.
-/// A text field that saves only what `tidy` allows (`Limits.tidyTagName`, `Limits.tidyRenameSuffix`), the same
-/// rules MCP checks. While you type it shows your text; when you leave it, it shows what was saved.
 struct TidyTextField: View {
     @Binding var value: String
     let tidy: (String) -> String
@@ -94,7 +85,6 @@ struct TidyTextField: View {
             .onChange(of: text) { _, new in
                 let saved = tidy(new)
                 if saved != value { value = saved }
-                // Show at once what was dropped (a / or :, or past the length limit); a cleared field stays empty until you leave it.
                 if !new.trimmingCharacters(in: .whitespaces).isEmpty, saved != new { text = saved }
             }
             .onChange(of: focused) { _, isFocused in if !isFocused { text = value } }
@@ -121,7 +111,6 @@ struct GeneralPane: View {
                 }
                 Picker("Before printing", selection: Binding(get: { store.alwaysReview ? -1 : store.countdown },
                                                              set: { v in store.alwaysReview = v < 0; if v >= 0 { store.countdown = v } })) {
-                    // Limits' choices, plus a value MCP set that isn't one of them.
                     ForEach(Limits.choices(Limits.countdownChoices, including: store.countdown), id: \.self) { v in
                         Text(Limits.countdownTitle(v)).tag(v)
                     }
@@ -247,8 +236,6 @@ struct GeneralPane: View {
     }
 }
 
-// MARK: Printers
-
 struct PrintersPane: View {
     @ObservedObject var store: Store
     let testLabel: (PrinterInfo) -> Void
@@ -312,7 +299,6 @@ struct PrintersPane: View {
         }
     }
 
-    /// Hide it from Peel Good Inc., or delete the print queue from the Mac.
     private func removeSelected() {
         guard let name = selection, let p = store.printers.first(where: { $0.name == name }) else { return }
         if p.speaksZPL {
@@ -367,7 +353,6 @@ struct PrinterDetail: View {
         VStack(spacing: 0) {
             form
             Divider()
-            // Outside the scrolling form, so the buttons are always in view.
             HStack {
                 if printer.name != store.printer?.name {
                     Button("Use as Default") { store.printer = printer }
@@ -434,7 +419,6 @@ struct PrinterDetail: View {
                 Section("Zebra") {
                     if let host = printer.zebraHost {
                         LabeledContent("Address") {
-                            // The printer's own web page: its settings, status and configuration label.
                             if let url = URL(string: "http://\(host)") { Link(host, destination: url) } else { Text(host) }
                         }
                     }
@@ -488,7 +472,6 @@ struct PrinterDetail: View {
         }
         .formStyle(.grouped)
         .onAppear {
-            // A calibrated printer shows its offset (and, for a Zebra, the move to the printer).
             if store.nudge(for: printer) != .zero || store.darkness(for: printer) != nil || store.printSpeed(for: printer) != nil { showAdvanced = true }
             refreshPreview()
         }
@@ -501,7 +484,6 @@ struct PrinterDetail: View {
         ), range: Limits.nudgeMM, step: 0.1, decimals: 1, unit: "mm")
     }
 
-    /// The sample label converted with this printer's settings.
     private func refreshPreview() {
         guard printer.isLabelPrinter else { return }
         var o = store.options(for: printer)
@@ -516,11 +498,9 @@ struct PrinterDetail: View {
     }
 }
 
-/// Settings > Printers > + > Add Zebra Printer: the Zebras on USB and the network, or one typed by address.
 struct AddZebraSheet: View {
     @ObservedObject var store: Store
     let done: (PrinterInfo?) -> Void
-    /// What the scan finds, instead of scanning (for screenshots).
     var preview: (usb: [USBCandidate], network: [ZebraCandidate])?
     @State private var found: [ZebraCandidate] = []
     @State private var onUSB: [USBCandidate] = []
@@ -614,7 +594,6 @@ struct AddZebraSheet: View {
     }
 }
 
-/// A number in Settings: an editable value, arrows and its unit, the same everywhere.
 struct NumberField: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -628,7 +607,6 @@ struct NumberField: View {
                       format: .number.precision(.fractionLength(decimals)))
                 .frame(width: 56).multilineTextAlignment(.trailing)
             Stepper("", value: $value, in: range, step: step).labelsHidden()
-            // The unit column is kept even when empty, so arrows line up from row to row.
             Text(unit ?? "").foregroundStyle(.secondary).frame(minWidth: 28, alignment: .leading)
         }
     }

@@ -2,9 +2,6 @@ import Foundation
 import os
 import PeelGoodShared
 
-/// App logging: every message goes to the unified log (Console.app, `log stream
-/// --predicate 'subsystem == "com.fermium.peelgood"'`) and to a readable file in
-/// ~/Library/Logs/Peel Good, which the Logs window shows.
 enum Log {
     enum Level: String, CaseIterable, Comparable, Sendable {
         case debug, info, notice, warning, error
@@ -44,7 +41,6 @@ enum Log {
 
     private static func write(_ level: Level, _ category: Category, _ message: String) {
         let logger = loggers[category]!
-        // Info and debug aren't kept by the unified log, so use notice for info to make it persist.
         switch level {
         case .debug: logger.debug("\(message, privacy: .public)")
         case .info, .notice: logger.notice("\(message, privacy: .public)")
@@ -80,7 +76,6 @@ enum Log {
 
     private static func timestamp() -> String { queue.sync { formatter.string(from: Date()) } }
 
-    /// One parsed line of the log file, for the Logs window.
     struct Entry: Identifiable, Sendable {
         let id: Int
         let time: String
@@ -93,7 +88,6 @@ enum Log {
         guard let text = try? String(contentsOf: fileURL, encoding: .utf8) else { return [] }
         let lines = text.split(separator: "\n", omittingEmptySubsequences: true).suffix(limit)
         return lines.enumerated().compactMap { i, line in
-            // "2026-10-29 19:52:03.123  INFO   drop    message"
             let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
             guard parts.count == 3 else { return nil }
             let rest = parts[2].drop(while: { $0 == " " })
@@ -104,7 +98,6 @@ enum Log {
         }
     }
 
-    /// Waits until every line logged so far is in the file (before the app quits).
     static func flush() { queue.sync {} }
 
     static func clear() {
