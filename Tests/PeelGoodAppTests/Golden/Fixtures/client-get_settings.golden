@@ -1,4 +1,4 @@
-tool: get_settings (printers and defaultPrinter masked, they come from this Mac)
+tool: get_settings (printers, defaultPrinter, hiddenPrinters and moveFolder masked, they come from this Mac)
 {
   "api" : {
     "httpEnabled" : true,
@@ -13,7 +13,7 @@ tool: get_settings (printers and defaultPrinter masked, they come from this Mac)
   "files" : {
     "afterPrint" : "leave",
     "keepHistoryDays" : 30,
-    "moveFolder" : null,
+    "moveFolder" : "<machine path>",
     "renameSuffix" : " (printed)",
     "tagAfterPrint" : true,
     "tagColor" : "green",
@@ -23,9 +23,7 @@ tool: get_settings (printers and defaultPrinter masked, they come from this Mac)
     "alwaysPreview" : false,
     "countdownSeconds" : 1.5,
     "defaultPrinter" : "<machine printer>",
-    "hiddenPrinters" : [
-
-    ],
+    "hiddenPrinters" : "<machine printers>",
     "newFilesAction" : "ask",
     "playSounds" : true
   },

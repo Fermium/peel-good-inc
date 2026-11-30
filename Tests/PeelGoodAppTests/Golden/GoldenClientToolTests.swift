@@ -59,7 +59,7 @@ final class GoldenClientToolTests: GoldenTestCase {
         var mcp = await session()
         let r = await mcp.call("get_settings", golden: nil)
         XCTAssertFalse(r.isError)
-        var settings = try XCTUnwrap(r.object as? [String: Any])
+        let settings = try XCTUnwrap(r.object as? [String: Any])
         XCTAssertEqual(Set(settings.keys), ["general", "files", "printers", "watchedFolders", "api"])
         XCTAssertEqual(Set((settings["general"] as? [String: Any])?.keys.map { $0 } ?? []),
                        ["defaultPrinter", "countdownSeconds", "alwaysPreview", "newFilesAction", "playSounds", "hiddenPrinters"])
@@ -76,14 +76,7 @@ final class GoldenClientToolTests: GoldenTestCase {
         XCTAssertEqual(api["mcpSettingsGrant"] as? String, "always")
         XCTAssertFalse(r.text.contains(h.token))
 
-        var general = settings["general"] as? [String: Any] ?? [:]
-        general["defaultPrinter"] = "<machine printer>"
-        settings["general"] = general
-        settings["printers"] = "<machine printers>"
-        let masked = GoldenMCP.json(settings)
-        let object = try JSONSerialization.jsonObject(with: Data(masked.utf8))
-        let pretty = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes])
-        GoldenFile.check("client-get_settings", GoldenFile.normalise("tool: get_settings (printers and defaultPrinter masked, they come from this Mac)\n" + String(decoding: pretty, as: UTF8.self) + "\n", h.context))
+        h.checkMaskedSettings("client-get_settings", r)
     }
 
     func testSetWatchedFolders() async throws {

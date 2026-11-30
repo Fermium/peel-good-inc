@@ -228,6 +228,26 @@ struct GoldenMCP {
     }
 }
 
+extension GoldenHarness {
+    func checkMaskedSettings(_ name: String, _ reply: ToolReply, file: StaticString = #filePath, line: UInt = #line) {
+        guard var settings = reply.object as? [String: Any] else {
+            XCTFail("get_settings did not return an object", file: file, line: line)
+            return
+        }
+        var general = settings["general"] as? [String: Any] ?? [:]
+        general["defaultPrinter"] = "<machine printer>"
+        general["hiddenPrinters"] = "<machine printers>"
+        settings["general"] = general
+        settings["printers"] = "<machine printers>"
+        var files = settings["files"] as? [String: Any] ?? [:]
+        files["moveFolder"] = "<machine path>"
+        settings["files"] = files
+        guard let data = try? JSONSerialization.data(withJSONObject: settings, options: [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]) else { return }
+        let text = "tool: get_settings (printers, defaultPrinter, hiddenPrinters and moveFolder masked, they come from this Mac)\n" + String(decoding: data, as: UTF8.self) + "\n"
+        GoldenFile.check(name, GoldenFile.normalise(text, context), file: file, line: line)
+    }
+}
+
 struct ToolReply {
     let response: RawResponse?
 
