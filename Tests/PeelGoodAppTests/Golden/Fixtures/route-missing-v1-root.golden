@@ -1,0 +1,21 @@
+request: GET /v1
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+status: 404
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "no_endpoint",
+    "message" : "No endpoint at /v1."
+  }
+}
+(trailing newline)
+body-sha256: 42c413e71b39210c4139b80b2f7e4a8ce12ba1bbf9e264576394f2eabf5f7d44

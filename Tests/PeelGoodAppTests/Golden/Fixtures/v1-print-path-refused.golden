@@ -1,0 +1,24 @@
+request: POST /v1/print?path=/tmp/a.pdf
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-body: %PDF-1.4
+
+status: 400
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "path_not_allowed",
+    "message" : "The HTTP API only prints files sent with the request."
+  }
+}
+(trailing newline)
+body-sha256: 7192ef23b52105ba46e99330000e9a115a50dd7d784856299133a07fa21262bd

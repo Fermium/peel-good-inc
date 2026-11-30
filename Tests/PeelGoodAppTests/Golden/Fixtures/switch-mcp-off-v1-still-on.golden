@@ -1,0 +1,22 @@
+request: GET /v1/health
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+status: 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "http" : true,
+  "mcp" : false,
+  "port" : <port>,
+  "status" : "ok",
+  "version" : "<version>"
+}
+(trailing newline)
+body-sha256: 9743029f4d7718281574735312d6cf0c0d1096816db7b45759b137394d804afd

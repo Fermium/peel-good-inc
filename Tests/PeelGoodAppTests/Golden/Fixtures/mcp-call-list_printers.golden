@@ -1,0 +1,26 @@
+request: POST /mcp
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Accept: application/json, text/event-stream
+request-header: Content-Type: application/json
+request-header: Mcp-Session-Id: <uuid>
+request-header: MCP-Protocol-Version: 2025-06-18
+request-body: {"id":2,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"list_printers"}}
+status: 200
+Content-Type: text/event-stream
+Cache-Control: no-cache, no-transform
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (present)
+header-names: cache-control, content-type, mcp-session-id, x-content-type-options
+body:
+id: 2_3
+data: 
+
+id: 2_4
+event: message
+data: {"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"[\n  {\n    \"displayName\" : \"Mock Label Printer\",\n    \"fit\" : \"fill\",\n    \"ink\" : \"auto\",\n    \"isDefault\" : true,\n    \"isLabelPrinter\" : true,\n    \"model\" : \"Mock 4in Thermal\",\n    \"name\" : \"Mock_Label_Printer\",\n    \"size\" : \"4x6\",\n    \"state\" : \"idle\"\n  },\n  {\n    \"displayName\" : \"Mock Office Printer\",\n    \"fit\" : \"fill\",\n    \"ink\" : \"auto\",\n    \"isDefault\" : false,\n    \"isLabelPrinter\" : false,\n    \"model\" : \"Mock Laser\",\n    \"name\" : \"Mock_Office_Printer\",\n    \"size\" : \"4x6\",\n    \"state\" : \"idle\"\n  }\n]","type":"text"}]}}
+
+

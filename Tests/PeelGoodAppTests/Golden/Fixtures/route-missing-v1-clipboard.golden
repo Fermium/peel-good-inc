@@ -1,0 +1,22 @@
+request: POST /v1/print/clipboard
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-body: 
+status: 404
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "no_endpoint",
+    "message" : "No endpoint at /v1/print/clipboard."
+  }
+}
+(trailing newline)
+body-sha256: c2e650d53411eea1da3cd75a69f4be8a89794f34c87479c18f2960f66be515ad

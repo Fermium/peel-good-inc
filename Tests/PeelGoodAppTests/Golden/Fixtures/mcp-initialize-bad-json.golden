@@ -1,0 +1,25 @@
+request: POST /mcp
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/json
+request-header: Accept: application/json, text/event-stream
+request-body: {not json
+status: 400
+Content-Type: application/json
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : -32600,
+    "message" : "Invalid Request: Bad Request: Missing MCP-Session-Id header"
+  },
+  "id" : null,
+  "jsonrpc" : "2.0"
+}
+(no trailing newline)

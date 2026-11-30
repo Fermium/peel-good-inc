@@ -1,0 +1,34 @@
+request: POST /v1/print
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: multipart/form-data; boundary=GoldenBoundary7f3a
+request-body: --GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f0.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f1.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f2.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f3.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f4.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f5.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f6.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f7.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f8.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f9.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="f10.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a--\r\n
+status: 413
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "too_many_files",
+    "message" : "Send at most 10 files at a time."
+  }
+}
+(trailing newline)
+body-sha256: 3a2b1f8764cf9e511bdaa235980a11ebb5590f9c1cdfccf011802b5021db12c9

@@ -1,0 +1,34 @@
+tool: get_settings (printers, defaultPrinter, hiddenPrinters and moveFolder masked, they come from this Mac)
+{
+  "api" : {
+    "httpEnabled" : true,
+    "mcpCanChangeSettings" : true,
+    "mcpCanUseLocalFiles" : true,
+    "mcpEnabled" : true,
+    "mcpSettingsEnded" : null,
+    "mcpSettingsGrant" : "always",
+    "mcpSettingsUntil" : null,
+    "port" : <port>
+  },
+  "files" : {
+    "afterPrint" : "leave",
+    "keepHistoryDays" : 30,
+    "moveFolder" : "<machine path>",
+    "renameSuffix" : " (printed)",
+    "tagAfterPrint" : true,
+    "tagColor" : "green",
+    "tagName" : "Printed"
+  },
+  "general" : {
+    "alwaysPreview" : false,
+    "countdownSeconds" : 1.5,
+    "defaultPrinter" : "<machine printer>",
+    "hiddenPrinters" : "<machine printers>",
+    "newFilesAction" : "ask",
+    "playSounds" : true
+  },
+  "printers" : "<machine printers>",
+  "watchedFolders" : [
+
+  ]
+}
