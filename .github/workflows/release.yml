@@ -66,14 +66,19 @@ jobs:
       - name: Test
         run: swift test
 
+      # The Developer ID identity and the notary key are org secrets on Fermium (see RELEASING.md). A tag without
+      # them fails here rather than publish an ad hoc build; a manual run without them builds ad hoc.
       - name: Import Developer ID certificate
         id: signing
         env:
-          P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
-          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          P12_BASE64: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
         run: |
           if [[ -z "$P12_BASE64" ]]; then
+            if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+              echo "::error::DEVELOPER_ID_P12 isn't available, so this release can't be signed."
+              exit 1
+            fi
             echo "::warning::No signing secrets: building ad hoc, skipping notarization."
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
@@ -99,9 +104,12 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP/cert.p12"
 
+          # Sign by the certificate's SHA-1, so the name never has to match a secret.
+          identity="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ {print $2; exit}')"
+          [[ -n "$identity" ]] || { echo "::error::No Developer ID Application identity in DEVELOPER_ID_P12"; exit 1; }
           security find-identity -v -p codesigning "$KEYCHAIN"
           echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
-          echo "SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
+          echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Build and sign Peel Good Inc.app
@@ -110,8 +118,8 @@ jobs:
       - name: Write App Store Connect API key
         if: steps.signing.outputs.signed == 'true'
         env:
-          ASC_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
-          ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
         run: |
           path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
           echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$path"
@@ -120,8 +128,8 @@ jobs:
       - name: Notarize and staple the app
         if: steps.signing.outputs.signed == 'true'
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           ditto -c -k --keepParent "build/release/Peel Good Inc.app" "$RUNNER_TEMP/notarize-app.zip"
           scripts/notarize.sh "$RUNNER_TEMP/notarize-app.zip" "build/release/Peel Good Inc.app"
@@ -129,8 +137,8 @@ jobs:
       - name: Package DMG and zip
         id: package
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           mkdir -p dist
@@ -190,7 +198,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SIGNED: ${{ needs.build.outputs.signed }}
         run: |
-          # Unsigned (ad hoc) builds are normal releases for now; the Homebrew cask clears quarantine.
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "Peel Good Inc. ${{ needs.build.outputs.version }}"
@@ -253,6 +260,10 @@ jobs:
       - uses: actions/checkout@v7
         if: env.TAP_TOKEN != ''
         with:
+          path: source
+      - uses: actions/checkout@v7
+        if: env.TAP_TOKEN != ''
+        with:
           repository: ${{ env.TAP_REPO }}
           token: ${{ env.TAP_TOKEN }}   # fine-grained PAT: Contents read/write on the tap only
           path: tap
@@ -264,6 +275,10 @@ jobs:
         run: |
           cd tap
           cask=Casks/peel-good-inc.rb
+          # The cask is this repo's packaging/homebrew-tap/Casks/peel-good-inc.rb with the version and hash filled
+          # in, so changes to it (like dropping the quarantine workaround once builds were notarised) ship with the
+          # release.
+          cp ../source/packaging/homebrew-tap/Casks/peel-good-inc.rb "$cask"
           sed -E -i "s/^  version \".*\"/  version \"${VERSION}\"/" "$cask"
           sed -E -i "s/^  sha256 \".*\"/  sha256 \"${DMG_SHA}\"/" "$cask"
           if [[ -f Formula/peelgood.rb ]]; then
