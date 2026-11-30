@@ -99,6 +99,24 @@ VERSION=1.2.3 BUILD_NUMBER=1 scripts/release-build.sh
 scripts/make-dmg.sh "build/release/Peel Good Inc.app" build/release/PeelGoodInc-1.2.3.dmg
 ```
 
+### Relaunching the installed app from an agent's shell
+
+Don't run a plain `open -a "Peel Good Inc."` from an agent (Orca worker, bot or terminal). `open` hands the
+shell's environment to the app, including Orca's `ORCA_PROVIDER_TREE`. When that agent's session ends, Orca's
+`orca-provider-exec` signals every process carrying its token, and that includes the app. On 29–30 Nov this
+happened three times (issue #21): SIGKILL two minutes after the 0.7.3 release relaunch, then SIGTERM an hour or
+half an hour after a bot's relaunches. No crash report and no log line, and Downloads went unwatched. Start the
+app with a clean environment instead:
+
+```sh
+env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR="$TMPDIR" \
+    /usr/bin/open -a "/Applications/Peel Good Inc.app"
+ps eww -o command= -p "$(pgrep -x PeelGood)" | tr ' ' '\n' | grep -c '^ORCA'   # 0
+```
+
+Since the fix for #21 the log says how each run ended: `quitting: Quit`, `quitting: SIGTERM from orca-provider-exec[pid]`,
+or, at the next launch, `the last run (…) ended without quitting` after a SIGKILL or a crash.
+
 ## How users install
 
 ```sh

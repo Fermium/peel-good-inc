@@ -6,14 +6,16 @@ import Foundation
 /// it, and every `await` in the app stopped with them (issue #6: Vision text recognition stuck on a batch of photos).
 public enum Bounded {
     /// Runs `work` on `queue` and returns its result, or `fallback()` once `limit` seconds pass. Work that
-    /// runs over keeps going on its queue; its result is dropped.
+    /// runs over keeps going on its queue; its result is dropped. `fallback` runs only when the work ran over:
+    /// it used to run at the deadline every time, so work that had long finished still logged "took over …"
+    /// (issue #21: every printed label logged three timeouts a minute or two after it printed).
     public static func run<T: Sendable>(on queue: DispatchQueue, limit: TimeInterval,
                                         _ work: @escaping @Sendable () -> T,
                                         fallback: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { (done: CheckedContinuation<T, Never>) in
             let once = Once(done)
             queue.async { once.resume(work()) }
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + limit) { once.resume(fallback()) }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + limit) { once.resume(fallback) }
         }
     }
 
@@ -33,12 +35,14 @@ public enum Bounded {
         private let lock = NSLock()
         private var continuation: CheckedContinuation<T, Never>?
         init(_ c: CheckedContinuation<T, Never>) { continuation = c }
-        func resume(_ value: T) {
+        func resume(_ value: T) { resume { value } }
+        /// Resumes with `value()` if nothing has yet; `value` isn't called otherwise.
+        func resume(_ value: () -> T) {
             let c = lock.withLock { () -> CheckedContinuation<T, Never>? in
                 defer { continuation = nil }
                 return continuation
             }
-            c?.resume(returning: value)
+            c?.resume(returning: value())
         }
     }
 

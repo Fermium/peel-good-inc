@@ -104,6 +104,9 @@ enum Log {
         }
     }
 
+    /// Waits until every line logged so far is in the file (before the app quits).
+    static func flush() { queue.sync {} }
+
     static func clear() {
         queue.sync { try? FileManager.default.removeItem(at: fileURL) }
     }

@@ -23,7 +23,10 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
     func applicationDidFinishLaunching(_ notification: Notification) {
         if Screenshots.runIfRequested(store: store) { return }
         Updater.current = Updater()
-        Log.notice(.app, "Peel Good Inc. \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") started, \(store.printers.count) printers, default \(store.printer?.name ?? "none")")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let lastRun = Lifecycle.lastRun()
+        Log.notice(.app, "Peel Good Inc. \(version) started, \(store.printers.count) printers, default \(store.printer?.name ?? "none")")
+        Lifecycle.launched(version: version, lastRun: lastRun)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.wantsLayer = true
         setIcon(filled: false)
@@ -86,6 +89,7 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
 
     func applicationWillTerminate(_ notification: Notification) {
         RuleEngine.shared.save()
+        Lifecycle.quitting()
     }
 
     /// Open With, dropping on the app icon, `open -a "Peel Good Inc." file.pdf`.
