@@ -60,8 +60,8 @@ enum PrinterRemoval {
             try Command.run("/usr/sbin/lpadmin", ["-x", name])
         } catch let e as Command.Failed {
             throw NSError(domain: "PeelGood", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Couldn't remove the printer.",
-                NSLocalizedRecoverySuggestionErrorKey: e.output.isEmpty ? "Try removing it in System Settings › Printers & Scanners." : e.output,
+                NSLocalizedDescriptionKey: "Couldn't remove the printer",
+                NSLocalizedRecoverySuggestionErrorKey: e.output.isEmpty ? "Try removing it in System Settings › Printers & Scanners" : e.output,
             ])
         }
     }

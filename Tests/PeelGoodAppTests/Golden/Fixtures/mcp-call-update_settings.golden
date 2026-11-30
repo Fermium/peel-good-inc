@@ -1,0 +1,26 @@
+request: POST /mcp
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Accept: application/json, text/event-stream
+request-header: Content-Type: application/json
+request-header: Mcp-Session-Id: <uuid>
+request-header: MCP-Protocol-Version: 2025-06-18
+request-body: {"id":12,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"playSounds":false},"name":"update_settings"}}
+status: 200
+Content-Type: text/event-stream
+Cache-Control: no-cache, no-transform
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (present)
+header-names: cache-control, content-type, mcp-session-id, x-content-type-options
+body:
+id: 12_23
+data: 
+
+id: 12_24
+event: message
+data: {"id":12,"jsonrpc":"2.0","result":{"content":[{"text":"playSounds: true → false","type":"text"}]}}
+
+

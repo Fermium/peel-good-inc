@@ -1,0 +1,21 @@
+request: GET /v1/health
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer not-the-token
+status: 401
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: Bearer realm="Peel Good Inc."
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, www-authenticate, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "unauthorized",
+    "message" : "Send the token from ~/Library/Application Support/Peel Good/token as a bearer token."
+  }
+}
+(trailing newline)
+body-sha256: a353e8733e7df84ac7682560d6e97ae3ea92ead4c5eaf59fdc13e121e15aa625

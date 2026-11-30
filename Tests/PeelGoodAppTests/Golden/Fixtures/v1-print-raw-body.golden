@@ -1,0 +1,40 @@
+request: POST /v1/print?copies=2&filename=label.pdf&size=4x6
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-body: %PDF-1.4
+
+status: 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "codesFound" : 1,
+  "codesMissing" : [
+
+  ],
+  "codesVerified" : 1,
+  "copies" : 2,
+  "created" : "<date>",
+  "files" : [
+    "label.pdf"
+  ],
+  "id" : "<uuid>",
+  "labels" : 1,
+  "printer" : "Mock_Label_Printer",
+  "printerJobID" : "mock-1",
+  "size" : "4x6",
+  "source" : "upload",
+  "status" : "printed",
+  "warnings" : [
+
+  ]
+}
+(trailing newline)
+body-sha256: ba27f484f042c16f8740876a15015c9586117f23b576bbc5b90afab801f48acd

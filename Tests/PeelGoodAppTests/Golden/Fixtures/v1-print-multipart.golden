@@ -1,0 +1,42 @@
+request: POST /v1/print
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: multipart/form-data; boundary=GoldenBoundary7f3a
+request-body: --GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="printer"\r\n\r\nMock_Office_Printer\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="copies"\r\n\r\n3\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="snap"\r\n\r\nfalse\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a\r\nContent-Disposition: form-data; name="file"; filename="b.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4
+\r\n--GoldenBoundary7f3a--\r\n
+status: 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "codesFound" : 1,
+  "codesMissing" : [
+
+  ],
+  "codesVerified" : 1,
+  "copies" : 3,
+  "created" : "<date>",
+  "files" : [
+    "a.pdf",
+    "b.pdf"
+  ],
+  "id" : "<uuid>",
+  "labels" : 2,
+  "printer" : "Mock_Office_Printer",
+  "printerJobID" : "mock-2",
+  "size" : "4x6",
+  "source" : "upload",
+  "status" : "printed",
+  "warnings" : [
+
+  ]
+}
+(trailing newline)
+body-sha256: d20e6542fe464a0faa6b1e25bbd60df527f3fe170cfcaad39eb73e20b5eb1afd

@@ -192,7 +192,7 @@ struct InkCompareView: View {
                         .keyboardShortcut(.rightArrow, modifiers: [])
                         .help("Next page")
                 } else {
-                    Text("Drop a file to compare.").foregroundStyle(.secondary)
+                    Text("Drop a file to compare").foregroundStyle(.secondary)
                 }
                 Spacer()
                 if working { ProgressView().controlSize(.small) }

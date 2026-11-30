@@ -22,9 +22,9 @@ public enum RemoteError: Error, CustomStringConvertible, Equatable, Sendable {
 
     public var description: String {
         switch self {
-        case .insecureURL: "That address won't work. Use a full https:// address, with no username or password in it."
-        case .denied("SignatureDoesNotMatch"): "The secret key doesn't match this access key."
-        case .denied("InvalidAccessKeyId"): "This access key isn't valid."
+        case .insecureURL: "That address won't work\nUse a full https:// address, with no username or password in it"
+        case .denied("SignatureDoesNotMatch"): "The secret key doesn't match this access key"
+        case .denied("InvalidAccessKeyId"): "This access key isn't valid"
         case .denied(let reason): "Access refused: \(reason)"
         case .server(let code, let reason): "The request got HTTP \(code)\(reason.isEmpty ? "" : ": \(reason)")"
         case .unreadableReply(let what): "The reply is unreadable (\(what))"
@@ -33,10 +33,10 @@ public enum RemoteError: Error, CustomStringConvertible, Equatable, Sendable {
         case .checksumMismatch: "The file doesn't match its checksum"
         case .gone: "The file is no longer available"
         case .tryLater(let seconds): "The URL asked Peel Good to wait \(Int(seconds)) s"
-        case .streamOnAnotherHost: "The event stream must use the same host and port as the URL."
-        case .invalidKey: "That encryption key isn't valid."
+        case .streamOnAnotherHost: "The event stream must use the same host and port as the URL"
+        case .invalidKey: "That encryption key isn't valid"
         case .notEncrypted: "It isn't encrypted, and this source only accepts encrypted labels"
-        case .cantDecrypt: "It can't be decrypted. The sender's key or this Mac's key doesn't match, or the file is damaged"
+        case .cantDecrypt: "It can't be decrypted\nThe sender's key or this Mac's key doesn't match, or the file is damaged"
         case .invalidEncryptedJob: "The encrypted job has invalid details"
         case .replayedLabel: "This encrypted label already arrived as another job, so Peel Good won't print it again"
         }

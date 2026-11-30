@@ -1,0 +1,24 @@
+request: POST /v1/print?printer=Nope
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-body: %PDF-1.4
+
+status: 404
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "printer_not_found",
+    "message" : "Printer Nope not found."
+  }
+}
+(trailing newline)
+body-sha256: 6ea03f7e1e93aad2e9dd7c134d0e26af4224a0cdf540e9381bbea39571f0ea53

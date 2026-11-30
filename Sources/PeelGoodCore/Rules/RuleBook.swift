@@ -198,7 +198,7 @@ public struct RuleBook: Codable {
         var printer = current
         if let name = o.printer {
             if let p = PrinterResolver.match(name, in: printers) { printer = p }
-            else if let current { notes.append("The rule's printer isn't connected, so this uses \(current.displayName).") }
+            else if let current { notes.append("The rule's printer isn't connected, so this uses \(current.displayName)") }
         }
         if let forcedPrinter { printer = forcedPrinter }
         guard let printer else { return nil }
@@ -206,7 +206,7 @@ public struct RuleBook: Codable {
         var options = defaults(printer)
         if let size = o.labelSize {
             if let resolved = printer.resolve(size) { options.size = resolved }
-            else { notes.append("\(printer.displayName) can't take \(size.display) labels, so this uses \(options.size.display).") }
+            else { notes.append("\(printer.displayName) can't take \(size.display) labels, so this uses \(options.size.display)") }
         }
         if let fit = o.fit { options.fit = fit }
         if let scale = o.scale { options.scalePercent = min(max(scale, Limits.scalePercent.lowerBound), Limits.scalePercent.upperBound) }

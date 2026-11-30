@@ -1,0 +1,23 @@
+request: POST /v1/print?filename=notes.txt
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: text/plain
+request-body: hello
+status: 415
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "unsupported_type",
+    "message" : "notes.txt isn't a PDF, SVG or image."
+  }
+}
+(trailing newline)
+body-sha256: 3a058a1b3c226d5d318017fad0c187aabf835ed8375aa154d1abdd98b65d511b

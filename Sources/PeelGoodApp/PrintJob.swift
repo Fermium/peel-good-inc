@@ -146,7 +146,7 @@ final class PrintJob: ObservableObject {
     struct ComposeTimeout: Error, CustomStringConvertible {
         let seconds: TimeInterval
         var description: String {
-            "Reading the file and checking its codes took over \(Int(seconds)) seconds and was stopped. Nothing printed. Try again; if it keeps happening, quit and reopen Peel Good Inc."
+            "Reading the file and checking its codes took over \(Int(seconds)) seconds, so it stopped and nothing printed\nTry again, and if it keeps happening, quit Peel Good Inc. and open it again"
         }
     }
 

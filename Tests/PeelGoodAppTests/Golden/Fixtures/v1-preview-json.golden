@@ -1,0 +1,56 @@
+request: POST /v1/preview?size=4x6
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-body: %PDF-1.4
+
+status: 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "action" : "countdown",
+  "codesFound" : 1,
+  "codesMissing" : [
+
+  ],
+  "codesVerified" : 1,
+  "copies" : 1,
+  "images" : [
+    {
+      "codes" : [
+        {
+          "payload" : "MOCK-1",
+          "scannable" : true,
+          "severity" : "ok",
+          "symbology" : "QR"
+        }
+      ],
+      "height" : 300,
+      "index" : 0,
+      "ink" : "crisp",
+      "png" : "iVBORw0KGgoAAAANSUhEUgAAAMgAAAEsCAAAAACjkaNiAAAAOGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAACoAIABAAAAAEAAADIoAMABAAAAAEAAAEsAAAAAK6brRUAAAMISURBVHgB7ZaxDoJAAMU4w///Mg7iwEQ69AKXuhFfrqEVdRzbGq/PGrexbd3I00pWpCKSgf08d0jn+8eevx89I75qRqgI8+Wvlyny/9b6KXvXP8jLN+0yRboR//FlhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+WvK+I7ZoSKMF/+uiK+Y0aoCPPlryviO2aEijBf/roivmNGqAjz5a8r4jtmhIowX/66Ir5jRqgI8+Wv9wtiXK5eddFH62m5KlIRycA4pINnH9szMtv4Ha8id4Zmv1+R2cbveF+AmgZczwUN3wAAAABJRU5ErkJggg==",
+      "rotated" : false,
+      "scalePercent" : 100,
+      "warnings" : [
+
+      ],
+      "width" : 200
+    }
+  ],
+  "labels" : 1,
+  "printer" : "Mock_Label_Printer",
+  "rule" : "Everything else",
+  "size" : "4x6",
+  "warnings" : [
+
+  ]
+}
+(trailing newline)
+body-sha256: e9e2ed2785e78e9b6831bde107316f4326a51adafaf3150daffe8c68b9140546

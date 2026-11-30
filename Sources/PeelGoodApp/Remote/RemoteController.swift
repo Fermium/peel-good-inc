@@ -57,9 +57,9 @@ final class RemoteController: ObservableObject {
         remote.live[orders.id] = Live(status: status, entries: [
             entry("order 1458.pdf", .sent, 9, labels: 1),
             entry("order 1459.pdf", .sent, 4, labels: 2),
-            entry("order 1460.pdf", .failed, 3, detail: "USB printer stopped after 2048 of 3470 bytes because it's out of labels. Check what printed before you print again"),
-            entry("order 1461.pdf", .unclear, 2, detail: "Peel Good stopped while this was printing. It may have printed."),
-            entry("packing list.pdf", .held, 1, detail: "This would pass 30 labels in 10 minutes."),
+            entry("order 1460.pdf", .failed, 3, detail: "USB printer stopped after 2048 of 3470 bytes because it's out of labels\nCheck what printed before you print again"),
+            entry("order 1461.pdf", .unclear, 2, detail: "Peel Good stopped while this was printing, so it may have printed"),
+            entry("packing list.pdf", .held, 1, detail: "This would pass 30 labels in 10 minutes"),
             entry("order 1462.pdf", .waiting, 0),
         ])
         var failing = RemoteInbox.Status()
@@ -159,7 +159,7 @@ final class RemoteController: ObservableObject {
             switch kind {
             case .s3(let source):
                 let client = try S3Client(source: source, secret: secret ?? "")
-                return try await client.probe() ? "Peel Good can list and read this bucket." : "Peel Good can list this bucket. It found no file to test reading."
+                return try await client.probe() ? "Peel Good can list and read this bucket" : "Peel Good can list this bucket but found no file to test reading"
             case .http(let source):
                 return try await HTTPFeed(source: source, token: secret, sendAcknowledgements: false).test()
             }
@@ -272,7 +272,7 @@ final class RemoteController: ObservableObject {
                 let status = await inbox.status
                 if status.shouldPause {
                     Log.warning(.remote, "\(source.name): paused, too many labels waiting")
-                    Notifier.shared.tell(title: source.name, body: "\(RemoteLimits.heldBeforePausing) labels are waiting, so Peel Good paused this source. Print or discard them in Settings › Remote.")
+                    Notifier.shared.tell(title: source.name, body: "\(RemoteLimits.heldBeforePausing) labels are waiting, so Peel Good paused this source\nPrint or discard them in Settings › Remote")
                     setPaused(true, source.id)
                     return
                 }
@@ -317,7 +317,7 @@ final class RemoteController: ObservableObject {
             // After an update, macOS may ask before handing over the key, and nothing runs until someone answers.
             let notice = Task { [weak self] in
                 try await Task.sleep(for: .seconds(3))
-                self?.live[id, default: Live()].status.lastError = "Allow Keychain access to start this source."
+                self?.live[id, default: Live()].status.lastError = "Allow Keychain access to start this source"
             }
             defer { notice.cancel() }
             let secret = try await Task.detached(operation: { try secrets.secret(for: id) }).value
@@ -325,7 +325,7 @@ final class RemoteController: ObservableObject {
             var keys: SealedLabel.Keys?
             if let encryption = source.encryption {
                 guard let key = try await Task.detached(operation: { try secrets.privateKey(for: id) }).value else {
-                    live[id, default: Live()].status.lastError = "Peel Good has no private key for this source. Turn encryption off and on again, then give the sender the new key."
+                    live[id, default: Live()].status.lastError = "Peel Good has no private key for this source\nTurn encryption off and on again, then give the sender the new key"
                     live[id, default: Live()].status.needsAttention = true
                     return nil
                 }
@@ -336,7 +336,7 @@ final class RemoteController: ObservableObject {
             switch source.kind {
             case .s3(let s3):
                 guard let secret else {
-                    live[id, default: Live()].status.lastError = "Peel Good has no secret key for this source. Remove it and add it again."
+                    live[id, default: Live()].status.lastError = "Peel Good has no secret key for this source\nRemove it and add it again"
                     live[id, default: Live()].status.needsAttention = true
                     return nil
                 }
@@ -385,7 +385,7 @@ final class RemoteController: ObservableObject {
         let result = await Self.deliver(d, origin: origin, store: store, engine: .shared, sender: sender)
         Log.info(.remote, "\(source): \(d.name): \(result)")
         if case .waiting = result {
-            ask(d.name, "From \(source). Print it?", sourceID, d.id)
+            ask(d.name, "From \(source), print it?", sourceID, d.id)
         }
         return result
     }

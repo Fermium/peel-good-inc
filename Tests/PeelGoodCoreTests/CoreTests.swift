@@ -96,7 +96,7 @@ final class CoreTests: XCTestCase {
         s.setSize(LabelSize(width: 8.5, height: 11), for: Self.label.name)
         let r = s.options(for: Self.label)
         XCTAssertEqual(r.options.size, .fourBySix)
-        XCTAssertEqual(r.note, "MUNBYN ITPP941AP can't take 8.5 × 11 in labels, so this uses 4 × 6 in.")
+        XCTAssertEqual(r.note, "MUNBYN ITPP941AP can't take 8.5 × 11 in labels, so this uses 4 × 6 in")
 
         XCTAssertThrowsError(try OptionOverrides(size: "8.5x11").apply(to: r.options, on: Self.label)) { e in
             XCTAssertEqual((e as? OptionError)?.code, "unsupported_size")

@@ -1,0 +1,18 @@
+request: POST /v1/preview
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-header: Accept: image/png
+request-body: %PDF-1.4
+
+status: 200
+Content-Type: image/png
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-codes-found, x-codes-verified, x-content-type-options, x-label-count
+body:
+(png, signature 89504e470d0a1a0a, not empty)

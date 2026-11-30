@@ -1,0 +1,21 @@
+request: DELETE /v1/health
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+status: 405
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "method_not_allowed",
+    "message" : "DELETE isn't allowed on /v1/health."
+  }
+}
+(trailing newline)
+body-sha256: 30c3e79bdd03b268470ccea3d552fc407661904b14658668962009f70ae6ce0a

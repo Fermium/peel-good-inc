@@ -1,0 +1,23 @@
+request: POST /v1/preview
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/pdf
+request-body: 
+status: 400
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "no_file",
+    "message" : "Send a file as multipart form data (field file) or as the request body."
+  }
+}
+(trailing newline)
+body-sha256: 12ed70bccca7c14d2c92e0e71cb7d8591c6593bed6bdd22d77e09b2404322c1f

@@ -1,0 +1,24 @@
+request: POST /mcp
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Accept: application/json, text/event-stream
+request-header: Content-Type: application/json
+request-body: {"id":1,"jsonrpc":"2.0","method":"initialize","params":{"capabilities":{},"clientInfo":{"name":"golden","version":"1"},"protocolVersion":"2025-06-18"}}
+status: 200
+Content-Type: text/event-stream
+Cache-Control: no-cache, no-transform
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (present)
+header-names: cache-control, content-type, mcp-session-id, x-content-type-options
+body:
+id: 1_1
+data: 
+
+id: 1_2
+event: message
+data: {"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{"listChanged":false}},"instructions":"Peel Good Inc. prints shipping labels on this Mac's label printer. Every page of every file becomes one label. Use preview_label to check the result and whether barcodes still scan before printing. Prints go through the app's rules and show on screen like a dropped file: a short countdown the user can cancel, or a preview that waits for Print when the user asked for that. A print call returns when the job ends (printed, cancelled or failed) or after 120 seconds with status waiting; list_jobs shows how it ended. Send files as content_base64. Paths on this Mac, the clipboard and reprinting need the user to turn on \"Let MCP print files from this Mac\"; changing settings and rules needs \"Let MCP change settings\". Both are in Peel Good Inc. Settings > API. Tools that need a permission say so in their error.","protocolVersion":"2025-06-18","serverInfo":{"name":"peel-good","title":"Peel Good Inc.","version":"<version>"}}}
+
+

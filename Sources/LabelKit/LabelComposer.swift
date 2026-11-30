@@ -341,17 +341,17 @@ public enum LabelComposer {
         var warnings: [String] = []
         for code in expected where !scannable.contains(where: { $0.payload == code.payload })
             && !reports.contains(where: { $0.payload == code.payload && $0.severity == .error }) {
-            warnings.append("\(code.symbology) won't scan at this size. Use a bigger label.")
+            warnings.append("\(code.symbology) won't scan at this size, so use a bigger label")
         }
         warnings += reports.compactMap(\.message)
         // Fill label trims to the ink, so only ink cut off counts; its white padding may run off with the nudge.
         let clip = Clip(drawn: (o.fit == .fill ? crop.ink.intersection(c) : c).applying(placement.transform), on: target)
         if direct {
             let inkClip = Clip(drawn: crop.ink.applying(placement.transform), on: target)
-            if !inkClip.isEmpty { warnings.append("At this size the design doesn't fit: \(inkClip) of it is cut off.") }
+            if !inkClip.isEmpty { warnings.append("At this size the design doesn't fit: \(inkClip) of it is cut off") }
         }
         if scale < 0.5 && !page.isRaster {
-            warnings.append("Shrunk to \(Int(scale * 100))%. Small text may be hard to read.")
+            warnings.append("Shrunk to \(Int(scale * 100))%, so small text may be hard to read")
         }
 
         return ComposedLabel(page: page, placement: placement, bitmap: bitmap, ink: ink, smoothGray: smoothGray, crop: crop, rotated: rotated,
