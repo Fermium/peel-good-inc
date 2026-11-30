@@ -1,10 +1,9 @@
 import Foundation
-import MCP
+import FermiumAPI
 import PeelGoodCore
 import XCTest
 @testable import PeelGoodApp
 
-/// The API against `MockLabelService`: nothing here reaches a printer.
 @MainActor
 final class APITests: XCTestCase {
     let port = 47_377
@@ -19,8 +18,8 @@ final class APITests: XCTestCase {
     }
 
     func testOpenAPIExamplesMatchSchemas() {
-        XCTAssertEqual(OpenAPI.selfCheck(), [])
-        let doc = OpenAPI.document(port: port)
+        XCTAssertEqual(exampleProblems(), [])
+        let doc = PeelGoodAPI.description.openAPIDocument(port: port)
         XCTAssertEqual(doc["openapi"]?.stringValue, "3.1.0")
         XCTAssertNoThrow(try JSONSerialization.jsonObject(with: Data(doc.serialized().utf8)))
     }
@@ -68,10 +67,8 @@ final class APITests: XCTestCase {
         let info = try JSONSerialization.jsonObject(with: Data(contentsOf: APISettings.serverInfoURL)) as? [String: Any]
         XCTAssertEqual(info?["port"] as? Int, port + 1)
 
-        // Print through the API reaches only the mock.
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("api-test.pdf")
         try Data("%PDF-1.4\n".utf8).write(to: file)
-        // A path on this Mac is refused over HTTP; only files sent with the request print.
         (status, _) = try await post("/v1/print", "{\"path\": \"\(file.path)\", \"copies\": 2}", port: port + 1)
         XCTAssertEqual(status, 415)
         (status, _) = try await post("/v1/print?path=\(file.path)", "%PDF-1.4\n", type: "application/pdf", port: port + 1)
@@ -87,7 +84,7 @@ final class APITests: XCTestCase {
         XCTAssertEqual(mock.printed.count, 1)
         XCTAssertEqual(mock.printed.first?.request.copies, 2)
         XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("savedPDF"))
-        let big = String(repeating: "x", count: APILimits.maxFileBytes + 1)
+        let big = String(repeating: "x", count: UploadLimits.maxFileBytes + 1)
         (status, _) = try await post("/v1/print?filename=big.pdf", big, type: "application/pdf", port: port + 1)
         XCTAssertEqual(status, 413)
 
@@ -101,8 +98,6 @@ final class APITests: XCTestCase {
         } catch {}
     }
 
-    // MARK: MCP permissions
-
     func testMCPPermissions() async throws {
         let api = APIController.shared
         let mock = MockLabelService()
@@ -113,11 +108,10 @@ final class APITests: XCTestCase {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-test.pdf")
         try Data("%PDF-1.4\n".utf8).write(to: file)
 
-        // Off: uploads and reading work; paths, clipboard, reprint and changes are refused, naming the setting.
         var r = await tool("print_label", ["content_base64": .string(Data("%PDF-1.4\n".utf8).base64EncodedString()), "filename": "a.pdf"])
         XCTAssertNotEqual(r.isError, true)
-        for (name, args) in [("print_label", ["path": Value.string(file.path)]), ("preview_label", ["path": .string(file.path)]),
-                             ("print_clipboard", [:]), ("reprint_last", [:])] as [(String, [String: Value])] {
+        for (name, args) in [("print_label", ["path": JSONValue.string(file.path)]), ("preview_label", ["path": .string(file.path)]),
+                             ("print_clipboard", [:]), ("reprint_last", [:])] as [(String, JSONValue)] {
             r = await tool(name, args)
             XCTAssertEqual(r.isError, true, name)
             XCTAssertTrue(text(r).contains("Let MCP print files from this Mac"), name)
@@ -129,7 +123,6 @@ final class APITests: XCTestCase {
         XCTAssertFalse(text(r).contains(api.token))
         XCTAssertEqual(mock.printed.count, 1)
 
-        // On.
         api.mcpCanUseLocalFiles = true
         api.mcpCanChangeSettings = true
         r = await tool("print_label", ["path": .string(file.path)])
@@ -140,7 +133,6 @@ final class APITests: XCTestCase {
         XCTAssertFalse(config.store.playSounds)
         XCTAssertEqual(config.store.tagColor, .blue)
 
-        // Never: its own switch, its permissions, the token.
         for key in ["mcpEnabled", "mcpCanUseLocalFiles", "mcpCanChangeSettings", "token"] {
             r = await tool("update_settings", [key: true])
             XCTAssertEqual(r.isError, true, key)
@@ -148,7 +140,6 @@ final class APITests: XCTestCase {
         }
         XCTAssertTrue(api.mcpCanUseLocalFiles && api.mcpCanChangeSettings)
 
-        // Rules, in memory.
         r = await tool("add_rule", ["rule": ["name": "Amazon", "conditions": [["field": "source", "op": "is", "values": ["amazon.com"]]],
                                              "outcome": ["size": "4x6", "tag": ["name": "Done", "color": "red"]]]])
         XCTAssertNotEqual(r.isError, true, text(r))
@@ -161,7 +152,6 @@ final class APITests: XCTestCase {
         XCTAssertEqual(config.rules.rules[0].conditions.first?.values, ["amazon.com"])
         r = await tool("add_rule", ["rule": ["name": "Bad", "conditions": [["field": "kind", "op": "contains", "values": ["pdf"]]]]])
         XCTAssertEqual(r.isError, true)
-        // Everything else is fixed: the default printer and its settings.
         r = await tool("update_rule", ["id": "everything-else", "rule": ["outcome": ["copies": 2]]])
         XCTAssertEqual(r.isError, true)
         XCTAssertTrue(text(r).contains("protected_rule"), text(r))
@@ -179,18 +169,39 @@ final class APITests: XCTestCase {
         XCTAssertEqual(config.folders.get().count, 1)
     }
 
-    // MARK: Helpers
-
     private func memoryConfigurator() -> AppConfigurator {
         AppConfigurator(store: Store(), rules: RuleEngine(fileURL: nil), folders: .inMemory())
     }
 
-    private func tool(_ name: String, _ args: [String: Value] = [:]) async -> CallTool.Result {
-        await MCPTools.call(CallTool.Parameters(name: name, arguments: args))
+    private func tool(_ name: String, _ args: JSONValue = [:]) async -> ToolOutcome {
+        await callTool(name, args)
     }
 
-    private func text(_ r: CallTool.Result) -> String {
-        r.content.compactMap { if case .text(let t, _, _) = $0 { t } else { nil } }.joined()
+    private func text(_ r: ToolOutcome) -> String { r.text }
+
+    private func exampleProblems() -> [String] {
+        var problems: [String] = []
+        let description = PeelGoodAPI.description
+        func check(_ schema: Schema, _ value: JSONValue, _ at: String) {
+            switch (schema, value) {
+            case (.ref(let name, _), _):
+                if let s = description.component(name) { check(s, value, "\(at)<\(name)>") } else { problems.append("\(at): no component \(name)") }
+            case (.array(let item, _), .array(let values)):
+                values.forEach { check(item, $0, at + "[]") }
+            case (.object(let fields, _), .object(let pairs)):
+                for (key, v) in pairs {
+                    if let f = fields.first(where: { $0.name == key }) { check(f.schema, v, "\(at).\(key)") } else if !fields.isEmpty { problems.append("\(at): \(key) not in schema") }
+                }
+                for f in fields where f.required && !pairs.contains(where: { $0.0 == f.name }) { problems.append("\(at): missing \(f.name)") }
+            default: break
+            }
+        }
+        for e in description.endpoints {
+            for c in e.body + e.responses.flatMap(\.content) {
+                if let ex = c.example { check(c.schema, ex, "\(e.operationID) \(c.mediaType)") }
+            }
+        }
+        return problems
     }
 
     let initialize = #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#
@@ -217,7 +228,7 @@ final class APITests: XCTestCase {
         var data = Data()
         for try await line in bytes.lines {
             data.append(contentsOf: Array(line.utf8))
-            if line.hasPrefix("data: {") { break }   // SSE: first message is enough
+            if line.hasPrefix("data: {") { break }
         }
         return ((response as! HTTPURLResponse).statusCode, data)
     }
@@ -232,12 +243,10 @@ final class APITests: XCTestCase {
         let left = api.mcpSettingsUntil?.timeIntervalSinceNow ?? 0
         XCTAssertEqual(left, APIController.settingsGrant, accuracy: 5)
 
-        // Always has no end time.
         api.mcpSettingsGrant = .always
         XCTAssertNil(api.mcpSettingsUntil)
         XCTAssertTrue(api.mcpCanChangeSettings)
 
-        // An expired grant reads as off, even before the timer fires.
         api.mcpSettingsGrant = .timed
         UserDefaults.standard.set(Date().addingTimeInterval(-1), forKey: "apiMCPSettingsUntil")
         XCTAssertFalse(api.mcpCanChangeSettings)
@@ -246,12 +255,10 @@ final class APITests: XCTestCase {
         api.mcpCanChangeSettings = false
         XCTAssertNil(api.mcpSettingsUntil)
 
-        // Turning it on without picking grants 45 minutes.
         api.mcpCanChangeSettings = true
         XCTAssertEqual(api.mcpSettingsGrant, .timed)
     }
 
-    /// #16: when For 45 Minutes has run out, MCP is told so, rather than just that the setting is off.
     func testSettingsRefusalSaysWhenTheGrantRanOut() {
         let api = APIController.shared
         let saved = api.mcpSettingsGrant
@@ -266,20 +273,18 @@ final class APITests: XCTestCase {
         XCTAssertTrue(message.contains("For 45 Minutes and turned itself off at"), message)
         XCTAssertTrue(message.contains("Always"), message)
 
-        // Choosing again clears it.
         api.mcpSettingsGrant = .always
         XCTAssertNil(api.mcpSettingsEnded)
     }
 
     func testSnapOptionFromQueryAndForm() throws {
-        XCTAssertEqual(try APIRoutes.merge(APIPrintRequest(), query: ["snap": "false"]).snap, false)
-        XCTAssertEqual(try APIRoutes.merge(APIPrintRequest(), query: ["snap": "1"]).snap, true)
-        XCTAssertNil(try APIRoutes.merge(APIPrintRequest(), query: [:]).snap)
-        XCTAssertThrowsError(try APIRoutes.merge(APIPrintRequest(), query: ["snap": "maybe"]))
+        XCTAssertEqual(try APIInput.merge(APIPrintRequest(), query: ["snap": "false"]).snap, false)
+        XCTAssertEqual(try APIInput.merge(APIPrintRequest(), query: ["snap": "1"]).snap, true)
+        XCTAssertNil(try APIInput.merge(APIPrintRequest(), query: [:]).snap)
+        XCTAssertThrowsError(try APIInput.merge(APIPrintRequest(), query: ["snap": "maybe"]))
         XCTAssertEqual(APIPrintRequest(snap: false).overrides.snapCodes, false)
     }
 
-    /// The old switch and "Turn off after 45 minutes" become the pop-up, once.
     func testSettingsPermissionMigratesFromSwitch() {
         let api = APIController.shared
         let saved = api.mcpSettingsGrant
@@ -305,7 +310,6 @@ final class APITests: XCTestCase {
         XCTAssertEqual(migrate(on: true, autoOff: false), .always)
         XCTAssertNil(api.mcpSettingsUntil)
 
-        // Already migrated: left alone.
         d.set(true, forKey: "apiMCPSettings")
         api.migrateSettingsGrant()
         XCTAssertEqual(api.mcpSettingsGrant, .always)

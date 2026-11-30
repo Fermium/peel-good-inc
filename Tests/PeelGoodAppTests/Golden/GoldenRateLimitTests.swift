@@ -4,7 +4,7 @@ import XCTest
 
 final class GoldenRateLimitTests: GoldenTestCase {
     func testRequestBucket() async throws {
-        for i in 0..<APILimits.requestsPerMinute {
+        for i in 0..<UploadLimits.requestsPerMinute {
             let r = await h.send(h.get("/v1/health"))
             XCTAssertEqual(r?.status, 200, "request \(i + 1)")
         }
@@ -20,7 +20,7 @@ final class GoldenRateLimitTests: GoldenTestCase {
     }
 
     func testPrintBucket() async throws {
-        for i in 0..<APILimits.printsPerMinute {
+        for i in 0..<UploadLimits.printsPerMinute {
             let r = await h.send(h.post("/v1/preview", body: GoldenHarness.pdf, type: "application/pdf"))
             XCTAssertEqual(r?.status, 200, "preview \(i + 1)")
         }

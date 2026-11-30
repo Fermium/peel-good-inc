@@ -1,13 +1,11 @@
 import AppKit
 import LabelKit
 import PeelGoodCore
-import MCP
+import FermiumAPI
 import PeelGoodRemote
 import XCTest
 @testable import PeelGoodApp
 
-/// API prints go through the app's job flow: rules, countdown or review, and an outcome.
-/// The sender is a stand-in, so nothing reaches a printer; the presenter shows nothing.
 @MainActor
 final class JobFlowTests: XCTestCase {
     final class Presenter: JobPresenter {
@@ -40,7 +38,7 @@ final class JobFlowTests: XCTestCase {
         UserDefaults.standard.set(0.2, forKey: "countdown")
         UserDefaults.standard.set(false, forKey: "alwaysReview")
         UserDefaults.standard.set(false, forKey: "playSounds")
-        UserDefaults.standard.set(0, forKey: "historyDays")   // never prune the real history folder from a test
+        UserDefaults.standard.set(0, forKey: "historyDays")
         let sent = Sent()
         self.sent = sent
         service = AppLabelService(store: store, sender: { file, _, _, copies in
@@ -56,7 +54,6 @@ final class JobFlowTests: XCTestCase {
     override func tearDown() async throws {
         keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         if let printer { ["ink", "size", "fit", "placement", "scale", "nudgeX", "nudgeY"].forEach { UserDefaults.standard.removeObject(forKey: "\($0).\(printer.name)") } }
-        // Labels the stand-in "printed" went to the history folder; take them back out.
         for job in service?.jobs() ?? [] { if let path = job.savedPDF { try? FileManager.default.removeItem(atPath: path) } }
     }
 
@@ -74,7 +71,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertEqual(job.printerJobID, "test-1")
     }
 
-    /// Issue #8: fit-page over the API, and the job and the preview report the same placement.
     func testFitPageIsReportedAndPreviewMatchesThePrint() async throws {
         let request = APIPrintRequest(fit: "fit-page")
         let preview = try await service.preview(files: [file], request: request)
@@ -88,7 +84,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertTrue(fallback.images.allSatisfy { $0.info.fit == "fill" }, "the default is unchanged")
     }
 
-    /// Direct over the API: physical size, scale on top, clipping reported in the job and the preview alike.
     func testDirectReportsScaleAndClipping() async throws {
         let request = APIPrintRequest(fit: "direct", scale: 150)
         let preview = try await service.preview(files: [file], request: request)
@@ -105,7 +100,7 @@ final class JobFlowTests: XCTestCase {
         try await waitFor { self.presenter.jobs.first?.phase == .review }
         XCTAssertEqual(service.jobs().first?.status, .waiting)
         XCTAssertEqual(sent.all.count, 0, "nothing prints before Print")
-        await presenter.jobs[0].send()   // the Print button
+        await presenter.jobs[0].send()
         let job = try await task.value
         XCTAssertEqual(job.status, .printed)
         XCTAssertEqual(job.action, "review")
@@ -125,13 +120,11 @@ final class JobFlowTests: XCTestCase {
         let delivery = Delivery(id: "a", name: "a.pdf", file: file, copies: nil, forced: false)
         let engine = RuleEngine(fileURL: nil)
 
-        // Nothing prints unattended until a rule says so.
         var result = await RemoteController.deliver(delivery, origin: "https://s3.example.com/labels/", store: store, engine: engine, sender: sender)
         XCTAssertEqual(result, .waiting)
         XCTAssertEqual(sent.all.count, 0)
         XCTAssertEqual(FileFacts.whereFroms(file).first?.host, "s3.example.com", "the rules' Source website sees the source")
 
-        // A person pressed Print: the sender's copies count, and every page is a label.
         var pressed = delivery
         pressed.forced = true
         pressed.copies = 3
@@ -140,7 +133,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertEqual(sent.all.first?.1, 3)
         XCTAssertTrue(presenter.jobs.isEmpty, "it shows nothing on screen")
 
-        // A rule prints it by itself.
         var rule = Rule(name: "Remote", conditions: [RuleCondition(field: .trigger, op: .is, values: [RuleTrigger.remote.rawValue])])
         rule.outcome.action = .print
         let printing = RuleEngine(fileURL: nil)
@@ -149,7 +141,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertEqual(result, .sent(labels: 2))
         XCTAssertEqual(sent.all.count, 2)
 
-        // The limit counts the copies a rule sets, not only the ones a job asks for.
         var fifty = rule
         fifty.outcome.copies = 50
         let many = RuleEngine(fileURL: nil)
@@ -196,7 +187,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertEqual(job.copies, 1)
         XCTAssertEqual(job.labelDetails?.map(\.ink), ["crisp", "crisp"])
 
-        // A rule that previews waits for Print, like a drop.
         rule.outcome.action = .review
         service.rules.update(rule)
         let task = Task { try await service.print(files: [file], request: APIPrintRequest(), source: APIJob.Source.upload) }
@@ -216,7 +206,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertNotNil(first.savedPDF)
         XCTAssertTrue(again.labelDetails!.allSatisfy { $0.scalePercent == 100 && $0.trimmed == false }, "reprints are 1:1")
 
-        // With the printer on Fit page and a nudge, the reprint is still 1:1 (#8).
         store.setFit(.fitPage, for: try XCTUnwrap(printer))
         store.setNudge(CGPoint(x: 2, y: 0), for: try XCTUnwrap(printer))
         defer { ["nudgeX", "nudgeY"].forEach { UserDefaults.standard.removeObject(forKey: "\($0).\(printer!.name)") } }
@@ -232,20 +221,18 @@ final class JobFlowTests: XCTestCase {
         let api = APIController.shared
         api.attach(service, configurator: AppConfigurator(store: store, rules: service.rules, folders: .inMemory()))
         let data = try Data(contentsOf: file).base64EncodedString()
-        let r = await MCPTools.call(CallTool.Parameters(name: "preview_label", arguments: ["content_base64": .string(data), "filename": "a.pdf"]))
+        let r = await callTool("preview_label", ["content_base64": .string(data), "filename": "a.pdf"])
         XCTAssertNotEqual(r.isError, true)
-        let text = r.content.compactMap { if case .text(let t, _, _) = $0 { t } else { nil } }.joined()
+        let text = r.text
         XCTAssertFalse(text.contains("\"png\""), text)
         XCTAssertTrue(text.contains("\"rule\" : \"Everything else\""), text)
         XCTAssertTrue(text.contains("\"ink\""))
-        XCTAssertEqual(r.content.filter { if case .image = $0 { true } else { false } }.count, 2)
-        // HTTP JSON keeps the base64 PNG it documents.
+        XCTAssertEqual(r.imageCount, 2)
         let preview = try await service.preview(files: [file], request: APIPrintRequest())
         XCTAssertTrue(preview.images.allSatisfy { ($0.png?.count ?? 0) > 0 })
         XCTAssertTrue(sent.all.isEmpty, "preview never prints")
     }
 
-    /// Issue #6: preview_label by path, with a PDF of several MB (an uncompressed photo-sized image), returns.
     func testPreviewByPathOfALargePDF() async throws {
         let api = APIController.shared
         api.attach(service, configurator: AppConfigurator(store: store, rules: service.rules, folders: .inMemory()))
@@ -257,15 +244,14 @@ final class JobFlowTests: XCTestCase {
         let bytes = try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: big.path)[.size] as? Int)
         XCTAssertGreaterThan(bytes, 4_000_000)
         let started = Date()
-        let r = await MCPTools.call(CallTool.Parameters(name: "preview_label", arguments: ["path": .string(big.path)]))
-        let text = r.content.compactMap { if case .text(let t, _, _) = $0 { t } else { nil } }.joined()
+        let r = await callTool("preview_label", ["path": .string(big.path)])
+        let text = r.text
         XCTAssertNotEqual(r.isError, true, text)
-        XCTAssertEqual(r.content.filter { if case .image = $0 { true } else { false } }.count, 1)
+        XCTAssertEqual(r.imageCount, 1)
         XCTAssertLessThan(Date().timeIntervalSince(started), 30, "a \(bytes / 1_000_000) MB PDF")
         XCTAssertTrue(sent.all.isEmpty, "preview never prints")
     }
 
-    /// A preview that runs over its limit returns preview_timeout instead of hanging.
     func testPreviewThatRunsOverReturnsAnError() async throws {
         service.previewLimit = 0
         let big = try Self.largePDF()
@@ -289,7 +275,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertEqual(job.labelDetails?.map(\.ink), ["photo", "photo"])
     }
 
-    /// The API takes the action the rules decided: Everything else's saved action is ignored, as for a drop.
     func testAPIUsesTheDecidedAction() async throws {
         service.rules.fallback.outcome.action = .review
         let job = try await service.print(files: [file], request: APIPrintRequest(), source: APIJob.Source.upload)
@@ -304,7 +289,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertTrue(plan.review)
     }
 
-    /// Print Clipboard (menu and MCP) is "From the clipboard", not "From another app".
     func testClipboardTrigger() async throws {
         let rule = Rule(name: "Clipboard", conditions: [RuleCondition(field: .trigger, op: .is, values: [RuleTrigger.clipboard.rawValue])])
         service.rules.add(rule)
@@ -314,9 +298,6 @@ final class JobFlowTests: XCTestCase {
         XCTAssertEqual(viaAPI.rule, "Everything else")
     }
 
-    // MARK: Helpers
-
-    /// A 6x4 PDF holding one 2400x1600 RGB image with noise, so it stays several MB.
     static func largePDF() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("large-\(UUID().uuidString).pdf")
         let w = 2400, h = 1600
@@ -340,7 +321,6 @@ final class JobFlowTests: XCTestCase {
         return url
     }
 
-    /// A 4x6 PDF with two pages of text and a box.
     static func twoPagePDF() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("two-pages.pdf")
         var box = CGRect(x: 0, y: 0, width: 288, height: 432)

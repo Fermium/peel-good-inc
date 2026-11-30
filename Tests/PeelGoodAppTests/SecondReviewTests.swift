@@ -1,11 +1,10 @@
+import FermiumAPI
 import Foundation
 import LabelKit
 import PeelGoodCore
 import XCTest
 @testable import PeelGoodApp
 
-/// The second review's fixes: one rule per check, shared by the app, the API, MCP and the CLI.
-/// In-memory settings and sample printers; nothing prints.
 @MainActor
 final class SecondReviewTests: XCTestCase {
     private func configurator() -> AppConfigurator {
@@ -16,9 +15,6 @@ final class SecondReviewTests: XCTestCase {
         do { _ = try block(); return nil } catch let e as APIError { return e.code } catch { return "\(error)" }
     }
 
-    // MARK: Previews
-
-    /// A preview label is a label's info plus its image, and still encodes flat.
     func testLabelPreviewIsLabelInfoPlusImage() throws {
         let info = APILabelInfo(index: 2, ink: "photo", scalePercent: 87.5, rotated: true,
                                 codes: [APICode(symbology: "QR", payload: "x", scannable: true, severity: "ok", message: nil)], warnings: ["w"])
@@ -29,14 +25,11 @@ final class SecondReviewTests: XCTestCase {
         XCTAssertEqual(Set(object.keys), Set(infoKeys).union(["width", "height", "png"]))
         XCTAssertEqual(try JSONDecoder().decode(APILabelPreview.self, from: data), preview)
 
-        let labelInfo = try XCTUnwrap(OpenAPI.component("LabelInfo")).fields.map(\.name)
-        let labelPreview = try XCTUnwrap(OpenAPI.component("LabelPreview")).fields.map(\.name)
+        let labelInfo = try XCTUnwrap(PeelGoodAPI.description.component("LabelInfo")).fieldList.map(\.name)
+        let labelPreview = try XCTUnwrap(PeelGoodAPI.description.component("LabelPreview")).fieldList.map(\.name)
         XCTAssertEqual(Set(labelPreview), Set(labelInfo).union(["width", "height", "png"]))
     }
 
-    // MARK: Upload types
-
-    /// MCP's content_base64, HTTP uploads and the clipboard read one table of formats.
     func testUploadTypesComeFromOneTable() throws {
         let samples: [(Data, String)] = [
             (Data("%PDF-1.4\n".utf8), "pdf"),
@@ -50,22 +43,19 @@ final class SecondReviewTests: XCTestCase {
         ]
         for (data, ext) in samples {
             let mime = try XCTUnwrap(MCPTools.sniff(data), ext)
-            XCTAssertEqual(try APIRoutes.uploadName(nil, contentType: mime, index: 0), "Upload 1.\(ext)", ext)
-            XCTAssertEqual(try APIRoutes.uploadName("label", contentType: mime, index: 0), "label.\(ext)", ext)
+            XCTAssertEqual(try APIInput.uploadName(nil, contentType: mime, index: 0), "Upload 1.\(ext)", ext)
+            XCTAssertEqual(try APIInput.uploadName("label", contentType: mime, index: 0), "label.\(ext)", ext)
         }
         XCTAssertNil(MCPTools.sniff(Data("hello".utf8)))
-        XCTAssertEqual(try APIRoutes.uploadName(nil, contentType: "image/gif; charset=binary", index: 1), "Upload 2.gif")
-        XCTAssertThrowsError(try APIRoutes.uploadName(nil, contentType: "text/plain", index: 0))
+        XCTAssertEqual(try APIInput.uploadName(nil, contentType: "image/gif; charset=binary", index: 1), "Upload 2.gif")
+        XCTAssertThrowsError(try APIInput.uploadName(nil, contentType: "text/plain", index: 0))
         XCTAssertEqual(Intake.dataTypes.map(\.1), Intake.formats.map(\.ext))
     }
 
-    // MARK: Empty request values
-
-    /// An empty or blank value counts as not given, for HTTP forms, queries and MCP arguments alike.
     func testBlankRequestValuesAreMissing() throws {
         let r = APIPrintRequest(path: "", printer: "", size: " ", fit: "", ink: "\n")
         XCTAssertEqual(r, APIPrintRequest())
-        let merged = try APIRoutes.merge(APIPrintRequest(), query: ["printer": "", "size": "", "copies": ""])
+        let merged = try APIInput.merge(APIPrintRequest(), query: ["printer": "", "size": "", "copies": ""])
         XCTAssertEqual(merged, APIPrintRequest())
         var raw = APIPrintRequest()
         raw.printer = "  "
@@ -73,7 +63,6 @@ final class SecondReviewTests: XCTestCase {
         XCTAssertEqual(APIPrintRequest(printer: "Zebra").printer, "Zebra")
     }
 
-    /// An empty printer leaves the rule's printer in charge, as leaving it out does.
     func testEmptyPrinterDoesNotOverrideTheRule() async throws {
         let store = Store(settings: .memory())
         let eligible = store.eligiblePrinters
@@ -93,9 +82,6 @@ final class SecondReviewTests: XCTestCase {
         XCTAssertEqual(plan.rule, "From apps")
     }
 
-    // MARK: Test label
-
-    /// Before printing: Show preview holds the test label for Print too.
     func testTestLabelFollowsShowPreview() throws {
         let store = Store(settings: .memory())
         let printer = RulesPreviewData.printers[0]
@@ -104,9 +90,6 @@ final class SecondReviewTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(JobFlow.testLabelPlan(printer: printer, store: store, review: false)).review)
     }
 
-    // MARK: Typed-in settings
-
-    /// Settings tidies what MCP refuses, with the same rules from PeelGoodCore.
     func testTypedSettingsShareOneCheck() throws {
         XCTAssertThrowsError(try Limits.renameSuffix(" /done"))
         XCTAssertThrowsError(try Limits.renameSuffix("a:b"))
@@ -132,8 +115,6 @@ final class SecondReviewTests: XCTestCase {
                        config.store.printers.isEmpty ? "printer_not_found" : "invalid_nudgeXmm")
     }
 
-    /// set_printer_settings sets a Zebra's darkness and speed for Peel Good's labels (null or 0 clears
-    /// them), get_settings shows them, and a printer that isn't a Zebra refuses them.
     func testZebraDarknessAndSpeedOverMCP() throws {
         let settings = AppSettings.memory()
         settings.remember(Zebra.Profile(serial: "99J000000013", usbSerial: "99J000000013", product: "GX420t", dotsPerMM: 8,
@@ -161,9 +142,6 @@ final class SecondReviewTests: XCTestCase {
         }
     }
 
-    // MARK: Rules over MCP
-
-    /// add_rule checks fit and ink like set_printer_settings (any letter case) and refuses unknown printers.
     func testAddRuleChecksFitInkAndPrinter() throws {
         let config = configurator()
         let conditions: [[String: Any]] = [["field": "trigger", "op": "is", "values": ["api"]]]
@@ -190,7 +168,6 @@ final class SecondReviewTests: XCTestCase {
         }
     }
 
-    /// A rule's printer reads the way printing matches it: by display name too.
     func testRuleSummaryMatchesPrintersLikePrinting() {
         let printers = RulesPreviewData.printers
         XCTAssertEqual(RuleSummary.printerName(printers[0].displayName, printers: printers), printers[0].displayName)
@@ -199,9 +176,6 @@ final class SecondReviewTests: XCTestCase {
         XCTAssertEqual(PrinterInfo.displayName(queue: "Gone_Printer"), "Gone Printer")
     }
 
-    // MARK: Finder tag
-
-    /// General's tag is built in one place; RuleTag decides whether it applies.
     func testGeneralTagIsBuiltOnce() {
         let settings = AppSettings.memory()
         settings.tagName = "Sent"

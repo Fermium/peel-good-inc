@@ -1,14 +1,12 @@
 import Foundation
 import LabelKit
 import PeelGoodCore
-import MCP
+import FermiumAPI
 import XCTest
 @testable import PeelGoodApp
 
-/// The app on PeelGoodCore: in-memory settings, sample printers; nothing prints.
 @MainActor
 final class CoreParityTests: XCTestCase {
-    /// Print Test Label prints on the printer it's shown for and leaves the default printer alone.
     func testTestLabelDoesNotChangeTheDefaultPrinter() throws {
         let store = Store(settings: .memory())
         let printer = RulesPreviewData.printers[0]
@@ -22,7 +20,6 @@ final class CoreParityTests: XCTestCase {
         XCTAssertNil(plan.decision)
     }
 
-    /// Store reads and writes through AppSettings, the same keys the CLI reads.
     func testStoreIsAppSettings() {
         let settings = AppSettings.memory()
         let store = Store(settings: settings)
@@ -37,7 +34,6 @@ final class CoreParityTests: XCTestCase {
         XCTAssertEqual(settings.hiddenPrinters, ["X"])
     }
 
-    /// A rule's tag: Default follows General, None and Custom are the rule's, General off tags nothing.
     func testPlanTagFollowsRuleTag() {
         let settings = AppSettings.memory()
         settings.tagName = "Shipped"
@@ -46,18 +42,17 @@ final class CoreParityTests: XCTestCase {
         XCTAssertNil(RuleTag.custom(FinderTag(name: "Mine")).resolve(settings))
     }
 
-    /// MCP's and OpenAPI's lists and ranges come from Limits and LabelKit.
     func testSchemasUseLimits() throws {
         let print = try XCTUnwrap(MCPTools.catalog.first { $0.tool.name == "print_label" }?.tool)
-        let props = print.inputSchema.objectValue?["properties"]?.objectValue
-        XCTAssertEqual(props?["copies"]?.objectValue?["maximum"]?.intValue, Limits.copies.upperBound)
-        XCTAssertEqual(props?["ink"]?.objectValue?["enum"]?.arrayValue?.compactMap(\.stringValue), Limits.inks)
+        let props = print.inputSchemaJSON?["properties"]
+        XCTAssertEqual(props?["copies"]?["maximum"]?.doubleValue, Double(Limits.copies.upperBound))
+        XCTAssertEqual(props?["ink"]?["enum"]?.arrayValue?.compactMap(\.stringValue), Limits.inks)
         let printer = try XCTUnwrap(MCPTools.catalog.first { $0.tool.name == "set_printer_settings" }?.tool)
-        let cutoff = printer.inputSchema.objectValue?["properties"]?.objectValue?["cutoff"]?.objectValue
+        let cutoff = printer.inputSchemaJSON?["properties"]?["cutoff"]
         XCTAssertEqual(cutoff?["minimum"]?.doubleValue, Limits.cutoff.lowerBound)
         XCTAssertEqual(cutoff?["maximum"]?.doubleValue, Limits.cutoff.upperBound)
-        let doc = OpenAPI.document(port: 47311).serialized(pretty: false)
-        XCTAssertTrue(doc.contains("\"maximum\":\(Limits.copies.upperBound)"), "OpenAPI copies")
-        XCTAssertTrue(doc.contains(Limits.inks.map { "\"\($0)\"" }.joined(separator: ",")), "OpenAPI inks")
+        let doc = PeelGoodAPI.description.openAPIDocument(port: 47311).inline()
+        XCTAssertTrue(doc.contains("\"maximum\": \(Limits.copies.upperBound)"), "OpenAPI copies")
+        XCTAssertTrue(doc.contains(Limits.inks.map { "\"\($0)\"" }.joined(separator: ", ")), "OpenAPI inks")
     }
 }

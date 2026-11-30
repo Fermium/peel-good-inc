@@ -4,17 +4,8 @@ import PeelGoodCore
 import PeelGoodRemote
 import SwiftUI
 
-/// `PeelGood -screenshots <dir>` renders every surface of the app into PNGs, light and dark, then quits.
-///
-/// Each surface is built in a real NSWindow parked far off every screen (never key, never activated,
-/// so nothing appears or takes focus), drawn with `cacheDisplay(in:to:)` on the window's frame view
-/// (title bar and toolbar included), and composited with rounded corners and a shadow.
-/// No Screen Recording permission is needed and only the app's own views are drawn.
-/// Nothing is printed: the job runs in review mode and is never sent.
-/// Run it with `scripts/screenshots.sh`, which isolates the settings, history and log in a temporary home.
 @MainActor
 enum Screenshots {
-    /// Returns true when it took over the launch; the caller should skip normal setup.
     static func runIfRequested(store: Store) -> Bool {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "-screenshots") else { return false }
@@ -26,21 +17,18 @@ enum Screenshots {
         return true
     }
 
-    /// The real home when CFFIXED_USER_HOME isn't set; then the real log is left out.
     private static var isolated: Bool { ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] != nil }
 
     private static func run(store: Store, dir: URL) async {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         print(useWindowServer ? "capturing with the window server (own windows only)" : "capturing with cacheDisplay (no Screen Recording access)")
         if isolated { await seedLog() }
-        // Screenshots are published: no real paths or printers in them.
         Snippets.shimPathOverride = "/Applications/Peel Good Inc.app/Contents/MacOS/peel-good-mcp"
         let fakeUSB = USBCandidate(id: "usb-99J000000002", profile: Zebra.Profile(serial: "99J000000002", host: nil, usbSerial: "99J000000002",
                                                                               product: "ZD421", dotsPerMM: 8, headDots: 832, maximumLength: 39, discoveryID: nil))
         let fakeNetwork = ZebraCandidate(found: Zebra.Found(host: "192.168.1.51", server: "ZebraNet Wired PS", firmware: "V93.21.19Z",
                                                             serial: "000001", systemName: "ZBR11000001"), product: "ZT411")
         let printers = RulesPreviewData.printers
-        // A Zebra for its settings, only in a throwaway home: the GX420t this was built against.
         let zebra = Zebra.Profile(serial: "99J000000001", host: "192.168.1.50", usbSerial: "99J000000001", product: "GX420t", dotsPerMM: 8,
                                   headDots: 832, maximumLength: 39, discoveryID: "123456")
         if isolated {
@@ -54,7 +42,6 @@ enum Screenshots {
             let appearance = NSAppearance(named: name)!
             func file(_ base: String) -> URL { dir.appendingPathComponent("\(base)-\(suffix).png") }
 
-            // Settings, one image per tab.
             let tabs = NSTabViewController()
             tabs.tabStyle = .toolbar
             tabs.transitionOptions = []
@@ -66,10 +53,9 @@ enum Screenshots {
             tabs.addTabViewItem(tab("Remote", "tray.and.arrow.down", RemotePane(remote: .shared)))
             tabs.addTabViewItem(tab("API", "point.3.connected.trianglepath.dotted", APIPane(api: .shared)))
             tabs.addTabViewItem(tab("CLI", "terminal", CLIPane(installer: .preview(), expanded: ["print"])))
-            tabs.addTabViewItem(tab("About", "info.circle", AboutView(updater: nil)))
+            tabs.addTabViewItem(tab("About", "info.circle", About.view(live: false)))
             let settings = window(tabs, style: [.titled, .closable], appearance: appearance)
             settings.toolbarStyle = .preference
-            // Visit every tab once first, so lazily built content (the Printers preview) is ready.
             for i in tabs.tabViewItems.indices.reversed() {
                 tabs.selectedTabViewItemIndex = i
                 await settle(settings, 0.5)
@@ -82,7 +68,6 @@ enum Screenshots {
             }
             settings.close()
 
-            // Remote: a source's detail and the Add sheet, from sample data.
             let remote = RemoteController.preview()
             for (name, selected) in [("orders", remote.sources[0].id), ("error", remote.sources[1].id), ("server", remote.sources[3].id)] {
                 let pane = window(NSHostingController(rootView: active(RemotePane(remote: remote, initialSelection: selected))), style: [.titled, .closable], appearance: appearance)
@@ -110,8 +95,6 @@ enum Screenshots {
             save(windowImage(addSealed), file("settings-add-remote-encrypted"))
             addSealed.close()
 
-            // Zebra: its settings and the Add sheet (a live scan). The offer at launch is an NSAlert,
-            // which can't be drawn offscreen.
             if isolated, let z = store.printers.first(where: { $0.name == zebra.printerName }) {
                 let chosen = store.printer
                 store.printer = z
@@ -123,7 +106,6 @@ enum Screenshots {
                 pane.close()
                 store.printer = chosen
 
-                // The whole detail, down to the Zebra section and the move to the printer.
                 let detailHost = NSHostingController(rootView: active(PrinterDetail(store: store, printer: z, testLabel: { _ in })
                     .frame(width: 470, height: 1400)))
                 let detail = window(detailHost, style: [.titled], appearance: appearance)
@@ -140,7 +122,6 @@ enum Screenshots {
 
             }
 
-            // Sheets from the Rules and API tabs, as their own windows.
             let editor = RuleEditorView(rule: RuleTemplate.amazonReturns.make(printers: printers), printers: printers, current: printers[0],
                                         defaults: { [store] in store.options(for: $0) }, settings: store.settings) { _ in }
             for (name, title, view) in [("rule-editor", "Rule", AnyView(editor)),
@@ -153,7 +134,6 @@ enum Screenshots {
                 sheet.close()
             }
 
-            // The popover after a drop, in review (never sent), and the printer tiles.
             let job = PrintJob(files: [sampleLabel()], printer: printers[0], options: LabelOptions(), reviewFirst: true, countdownSeconds: 0)
             let sizes = SizeCatalog.entries(for: printers[0]).filter(\.isSupported).map(\.size)
             let jobHost = NSHostingController(rootView: active(JobView(job: job, sizes: sizes)))
@@ -171,7 +151,6 @@ enum Screenshots {
             save(popoverImage(zonesWindow), file("popover-dropzones"))
             zonesWindow.close()
 
-            // Ink Modes, with the built-in sample.
             let ink = window(NSHostingController(rootView: active(InkCompareView(store: store, printer: printers[0]))),
                              style: [.titled, .closable, .resizable], appearance: appearance)
             ink.title = "Ink Modes"
@@ -180,7 +159,6 @@ enum Screenshots {
 
             ink.close()
 
-            // Logs: only the seeded sample, never the real log.
             if isolated {
                 let logs = window(NSHostingController(rootView: active(LogView())), style: [.titled, .closable, .resizable, .miniaturizable],
                                   appearance: appearance)
@@ -196,16 +174,12 @@ enum Screenshots {
         print("screenshots in \(dir.path)")
     }
 
-    // MARK: Windows
-
-    /// Never constrained to a screen, and drawn as the active window without becoming key.
     private final class ShotWindow: NSWindow {
         override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
         override var isKeyWindow: Bool { true }
         override var isMainWindow: Bool { true }
         override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
-        // AppKit's private "draw as active" checks, so accents and traffic lights aren't greyed out.
         @objc func _hasActiveAppearance() -> Bool { true }
         @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
         @objc func _hasKeyAppearance() -> Bool { true }
@@ -229,12 +203,10 @@ enum Screenshots {
         return w
     }
 
-    /// SwiftUI controls drawn as in the frontmost window (accent colors, not inactive gray).
     private static func active<V: View>(_ view: V) -> some View {
         view.environment(\.controlActiveState, .key)
     }
 
-    /// Far below and left of every display.
     private static func park(_ w: NSWindow) {
         w.setFrameTopLeftPoint(NSPoint(x: -20_000, y: -10_000))
     }
@@ -248,7 +220,6 @@ enum Screenshots {
         return item
     }
 
-    /// Lets SwiftUI lay out, load previews and resize the window.
     private static func settle(_ w: NSWindow, _ seconds: Double) async {
         try? await Task.sleep(for: .seconds(seconds))
         park(w)
@@ -256,22 +227,14 @@ enum Screenshots {
         w.displayIfNeeded()
     }
 
-    // MARK: Capture
-
-    /// Experiment: the window server's own image of one of our windows (CGWindowListCreateImage is
-    /// unavailable to Swift since the macOS 15 SDK, so it's looked up at run time).
     private typealias CreateImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
     private static let createImage: CreateImage? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage")
         .map { unsafeBitCast($0, to: CreateImage.self) }
 
-    /// Only when the process already has Screen Recording access (e.g. a terminal that has it), so it
-    /// never prompts. Asks for this one window by ID, so nothing else on screen is read.
     static let useWindowServer = createImage != nil && CGPreflightScreenCaptureAccess()
         && !CommandLine.arguments.contains("-screenshotsOffscreenOnly")
 
-    /// Our window as the window server composited it (glass, toolbar selection, corners), without its shadow.
     private static func serverImage(_ w: NSWindow) -> NSBitmapImageRep? {
-        // kCGWindowListOptionIncludingWindow; kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution
         guard useWindowServer, let createImage,
               let cg = createImage(.null, 1 << 3, UInt32(w.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue() else { return nil }
         let rep = NSBitmapImageRep(cgImage: cg)
@@ -279,14 +242,12 @@ enum Screenshots {
         return rep
     }
 
-    /// The window server's image when allowed, else AppKit's own drawing of the view tree.
     private static func image(_ w: NSWindow, view: NSView) -> NSBitmapImageRep? {
         serverImage(w) ?? draw(view)
     }
 
     private static let scale: CGFloat = 2
 
-    /// Draws a view at 2x into a bitmap, whatever the window's backing scale.
     private static func draw(_ view: NSView) -> NSBitmapImageRep? {
         let bounds = view.bounds
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * scale), pixelsHigh: Int(bounds.height * scale),
@@ -297,7 +258,6 @@ enum Screenshots {
         return rep
     }
 
-    /// The whole window, title bar and toolbar included, with rounded corners, a hairline and a shadow.
     private static func windowImage(_ w: NSWindow) -> NSBitmapImageRep? {
         guard let frameView = w.contentView?.superview, let content = image(w, view: frameView) else { return nil }
         let size = frameView.bounds.size
@@ -321,7 +281,6 @@ enum Screenshots {
         }
     }
 
-    /// A popover's content on a rounded panel with the arrow pointing up at the menu bar icon.
     private static func popoverImage(_ w: NSWindow) -> NSBitmapImageRep? {
         guard let view = w.contentView, let content = image(w, view: view) else { return nil }
         let arrow: CGFloat = 12
@@ -344,7 +303,6 @@ enum Screenshots {
         }
     }
 
-    /// One outline for panel and arrow, so the hairline doesn't cross the arrow's base.
     private static func popoverShape(_ r: NSRect, arrow: CGFloat) -> NSBezierPath {
         let radius: CGFloat = 16, mid = r.midX, half = arrow * 1.6
         let p = NSBezierPath()
@@ -372,7 +330,6 @@ enum Screenshots {
         shape.stroke()
     }
 
-    /// A transparent 2x canvas with room for the shadow, drawn in the given appearance.
     private static func composite(size: NSSize, appearance: NSAppearance, pad: CGFloat, _ body: (NSRect) -> Void) -> NSBitmapImageRep? {
         let canvas = NSSize(width: size.width + 2 * pad, height: size.height + 2 * pad)
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(canvas.width * scale), pixelsHigh: Int(canvas.height * scale),
@@ -395,9 +352,6 @@ enum Screenshots {
         print("wrote \(url.lastPathComponent) \(rep!.pixelsWide)x\(rep!.pixelsHigh)")
     }
 
-    // MARK: Sample data
-
-    /// A shipping label from the repo's fixtures (found above the executable), else the test pattern.
     private static func sampleLabel() -> URL {
         var dir = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
         while dir.path != "/" {
@@ -411,7 +365,6 @@ enum Screenshots {
         return url
     }
 
-    /// Folders to show as watched. In the throwaway home they're created so they get folder icons.
     private static func sampleFolders() -> [URL] {
         let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
         let folders = [home.appendingPathComponent("Downloads/Labels", isDirectory: true),
@@ -420,7 +373,6 @@ enum Screenshots {
         return folders
     }
 
-    /// A believable day of activity in the (isolated) log file.
     private static func seedLog() async {
         Log.clear()
         Log.notice(.app, "Peel Good Inc. 0.1 started, 2 printers, default Label_Printer_ITPP941AP")

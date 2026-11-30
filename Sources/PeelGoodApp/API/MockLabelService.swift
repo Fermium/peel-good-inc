@@ -1,8 +1,8 @@
 import CoreGraphics
+import FermiumAPI
 import Foundation
 import PeelGoodCore
 
-/// A `LabelService` with two made-up printers that never prints. For tests and `-apiMock`.
 @MainActor
 final class MockLabelService: LabelService {
     private(set) var printed: [(files: [URL], request: APIPrintRequest)] = []
@@ -75,7 +75,6 @@ final class MockLabelService: LabelService {
         return p
     }
 
-    /// A white 200×300 image with a black border.
     static func placeholderPNG() -> Data {
         let ctx = CGContext(data: nil, width: 200, height: 300, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!

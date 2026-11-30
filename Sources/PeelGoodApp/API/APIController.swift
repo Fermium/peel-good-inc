@@ -1,12 +1,9 @@
 import AppKit
 import Combine
+import FermiumAPI
+import FermiumCore
+import PeelGoodShared
 
-/// Owns the local server: the HTTP API and MCP switches (both off by default), the port and
-/// the token. One listener on 127.0.0.1 serves both; it runs while either is on.
-///
-/// Launch arguments for development: `-apiMock` serves `MockLabelService`; `-apiDryRun` keeps
-/// the real service but never calls `lp`. Defaults can be overridden for one run, for example
-/// `-apiHTTPEnabled YES -apiMCPEnabled YES -apiPort 47399`.
 @MainActor
 final class APIController: ObservableObject {
     static let shared = APIController()
@@ -24,7 +21,6 @@ final class APIController: ObservableObject {
         static let legacySettings = "apiMCPSettings", legacyAutoOff = "apiMCPSettingsAutoOff"
     }
 
-    /// How long "Let MCP change settings" stays on when set to For 45 Minutes.
     static let settingsGrant: TimeInterval = 45 * 60
 
     @Published private(set) var status: Status = .off
@@ -32,8 +28,9 @@ final class APIController: ObservableObject {
     private(set) var service: LabelService?
 
     private let defaults = UserDefaults.standard
-    private let state = APIServerState()
     private var server: APIServer?
+    private var serverPort = 0
+    private var serverID = UUID()
     private var applying: Task<Void, Never>?
 
     var httpEnabled: Bool {
@@ -46,16 +43,13 @@ final class APIController: ObservableObject {
         set { objectWillChange.send(); defaults.set(newValue, forKey: Key.mcp); flush(); Log.notice(.api, "MCP server \(newValue ? "on" : "off")"); apply() }
     }
 
-    /// MCP may print paths on this Mac, the clipboard, and reprint. Off by default; only Settings can change it.
     var mcpCanUseLocalFiles: Bool {
         get { defaults.bool(forKey: Key.mcpLocalFiles) }
         set { objectWillChange.send(); defaults.set(newValue, forKey: Key.mcpLocalFiles); flush(); Log.notice(.api, "MCP local files \(newValue ? "allowed" : "not allowed")") }
     }
 
-    /// `mcpCanUseLocalFiles` from any thread (UserDefaults is thread-safe), for list_jobs off the main thread.
     nonisolated static var mcpCanUseLocalFilesNow: Bool { UserDefaults.standard.bool(forKey: Key.mcpLocalFiles) }
 
-    /// "Let MCP change settings": Off, For 45 Minutes, or Always.
     enum SettingsGrant: String, CaseIterable {
         case off, timed, always
 
@@ -68,8 +62,6 @@ final class APIController: ObservableObject {
         }
     }
 
-    /// MCP may change settings, rules and watched folders. Off by default; only Settings can change it.
-    /// For 45 Minutes turns itself off when the time is up, including after a relaunch.
     var mcpSettingsGrant: SettingsGrant {
         get {
             let grant = SettingsGrant(rawValue: defaults.string(forKey: Key.mcpSettingsGrant) ?? "") ?? .off
@@ -87,7 +79,6 @@ final class APIController: ObservableObject {
         }
     }
 
-    /// True while `mcpSettingsGrant` isn't Off. Turning it on from Off grants 45 minutes.
     var mcpCanChangeSettings: Bool {
         get { mcpSettingsGrant != .off }
         set {
@@ -95,28 +86,21 @@ final class APIController: ObservableObject {
         }
     }
 
-    /// When the settings permission turns itself off; nil when it's off or Always.
     private(set) var mcpSettingsUntil: Date? {
         get { defaults.object(forKey: Key.mcpSettingsUntil) as? Date }
         set { defaults.set(newValue, forKey: Key.mcpSettingsUntil) }
     }
 
-    /// When For 45 Minutes last turned itself off; nil once the permission is set again. MCP's refusal and
-    /// get_settings say so, so an expired grant isn't mistaken for a lost setting (#16).
     var mcpSettingsEnded: Date? { defaults.object(forKey: Key.mcpSettingsEnded) as? Date }
 
-    /// Writes the settings domain to disk now. UserDefaults hands each write to cfprefsd straight away,
-    /// so a force quit doesn't lose it; this also covers cfprefsd itself going away before its own flush.
     private func flush() { defaults.synchronize() }
 
     private var settingsExpiry: Task<Void, Never>?
 
-    /// Turns the timed settings permission off when its time is up, including after a relaunch.
     private func scheduleSettingsExpiry() {
         settingsExpiry?.cancel()
         guard defaults.string(forKey: Key.mcpSettingsGrant) == SettingsGrant.timed.rawValue else { return }
         guard let until = mcpSettingsUntil else {
-            // No end time saved: give it a fresh 45 minutes.
             mcpSettingsUntil = Date().addingTimeInterval(Self.settingsGrant)
             return scheduleSettingsExpiry()
         }
@@ -133,8 +117,6 @@ final class APIController: ObservableObject {
         }
     }
 
-    /// Before the pop-up, a switch (`apiMCPSettings`) and "Turn off after 45 minutes" (`apiMCPSettingsAutoOff`, on by default).
-    /// Runs once: on with auto-off becomes For 45 Minutes (keeping its end time), on without it Always.
     func migrateSettingsGrant() {
         guard defaults.object(forKey: Key.mcpSettingsGrant) == nil,
               defaults.object(forKey: Key.legacySettings) != nil || defaults.object(forKey: Key.legacyAutoOff) != nil else { return }
@@ -148,12 +130,11 @@ final class APIController: ObservableObject {
         Log.notice(.api, "MCP settings permission moved to the pop-up: \(grant.title)")
     }
 
-    /// What MCP's configuration tools edit. Set by `attach`.
     private(set) var configurator: AppConfigurator?
 
     var port: Int {
         get {
-            let saved = defaults.integer(forKey: Key.port)   // also reads "-apiPort 47399" launch arguments
+            let saved = defaults.integer(forKey: Key.port)
             return Self.validPorts.contains(saved) ? saved : APISettings.defaultPort
         }
         set {
@@ -167,7 +148,6 @@ final class APIController: ObservableObject {
 
     static let validPorts = 1024...65535
 
-    /// The port clients should use: the bound one while running, else the setting.
     var activePort: Int {
         if case .running(let p) = status { return p }
         return port
@@ -183,8 +163,6 @@ final class APIController: ObservableObject {
         }
     }
 
-    /// Call once at launch with the app's service. Starts the server if a switch is on.
-    /// `configurator` defaults to the live settings, rules and watched folders (in memory for `-apiMock` and `-apiDryRun`).
     func attach(_ service: LabelService, configurator custom: AppConfigurator? = nil) {
         let args = ProcessInfo.processInfo.arguments
         let dev = args.contains("-apiMock") || args.contains("-apiDryRun")
@@ -198,22 +176,18 @@ final class APIController: ObservableObject {
             }
             self.service = service
         }
-        state.update { [board = self.service!.board] in $0.jobs = board }
-        // Development runs edit rules and watched folders in memory, never the real rules.json.
+        JobBoardSlot.set(self.service!.board)
         let store = (service as? AppLabelService)?.store ?? Store()
         configurator = custom ?? (dev ? AppConfigurator(store: store, rules: RuleEngine(fileURL: nil), folders: .inMemory())
                            : AppConfigurator(store: store, rules: .shared, folders: .live))
-        // Prints follow the same rules the configuration tools edit.
         (self.service as? AppLabelService)?.rules = configurator!.rules
         apply()
     }
 
     func regenerateToken() {
-        token = APISettings.regenerateToken()
-        state.update { [token] in $0.token = token }
+        token = server?.rotateToken() ?? APISettings.regenerateToken()
     }
 
-    /// Brings the listener in line with the switches. Calls run one after another.
     func apply() {
         let previous = applying
         applying = Task {
@@ -225,10 +199,11 @@ final class APIController: ObservableObject {
     private func reconcile() async {
         let http = httpEnabled, mcp = mcpEnabled, token = token
         let wanted = service != nil && (http || mcp)
-        state.update { $0.http = http; $0.mcp = mcp; $0.token = token }
+        server?.state.update { $0.http = http; $0.mcp = mcp; $0.token = token }
 
-        if let running = server, !wanted || running.port != port {
+        if let running = server, !wanted || serverPort != port {
             server = nil
+            serverID = UUID()
             await running.stop()
             Log.notice(.api, "server stopped")
             APISettings.removeServerInfo()
@@ -245,27 +220,38 @@ final class APIController: ObservableObject {
     private func start() async {
         let port = port
         status = .starting
-        state.update { $0.port = port }
-        let started: Int? = await withCheckedContinuation { (done: CheckedContinuation<Int?, Never>) in
-            let once = OnceFlag()
-            let server = APIServer(port: port, state: state, onRunning: { bound in
-                if once.claim() { done.resume(returning: bound) }
-            }, onExit: { error in
-                if once.claim() { done.resume(returning: nil) }
-                Task { @MainActor in APIController.shared.serverExited(port: port, error: error) }
-            })
-            self.server = server
+        PeelGoodServer.configureLogging()
+        let id = UUID()
+        serverID = id
+        let handler = PeelGoodHandler(board: { JobBoardSlot.board })
+        let server = APIServer(configuration: PeelGoodServer.configuration(port: port, tokenStore: TokenStore(url: PeelGoodShared.AppPaths.token)),
+                               handler: handler, onExit: { error in
+            Task { @MainActor in APIController.shared.serverExited(id: id, port: port, error: error) }
+        })
+        handler.attach(server.state)
+        server.state.update { [http = httpEnabled, mcp = mcpEnabled, token] in $0.http = http; $0.mcp = mcp; $0.token = token }
+        self.server = server
+        serverPort = port
+        do {
+            let bound = try await server.start()
+            guard serverID == id else { return }
+            status = .running(port: bound)
+            APISettings.writeServerInfo(port: bound, http: httpEnabled, mcp: mcpEnabled)
+            Log.notice(.api, "server running on 127.0.0.1:\(bound) (HTTP API \(httpEnabled ? "on" : "off"), MCP \(mcpEnabled ? "on" : "off"))")
+        } catch {
+            guard serverID == id else { return }
+            fail(port: port, error: error)
         }
-        guard let bound = started else { return }   // serverExited reports the error
-        state.update { $0.port = bound }
-        status = .running(port: bound)
-        APISettings.writeServerInfo(port: bound, http: httpEnabled, mcp: mcpEnabled)
-        Log.notice(.api, "server running on 127.0.0.1:\(bound) (HTTP API \(httpEnabled ? "on" : "off"), MCP \(mcpEnabled ? "on" : "off"))")
     }
 
-    private func serverExited(port: Int, error: Error?) {
-        guard server?.port == port else { return }   // a stop we asked for
+    private func serverExited(id: UUID, port: Int, error: Error?) {
+        guard serverID == id, case .running = status else { return }
+        fail(port: port, error: error)
+    }
+
+    private func fail(port: Int, error: Error?) {
         server = nil
+        serverID = UUID()
         APISettings.removeServerInfo()
         let message = error.map(Self.describe) ?? "Server stopped"
         Log.error(.api, "server on port \(port) stopped: \(message)")
@@ -277,11 +263,4 @@ final class APIController: ObservableObject {
         if text.contains("Address already in use") || text.contains("errno: 48") { return "Port is already in use" }
         return text
     }
-}
-
-/// Lets exactly one of several callbacks resume a continuation.
-private final class OnceFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var done = false
-    func claim() -> Bool { lock.withLock { defer { done = true }; return !done } }
 }

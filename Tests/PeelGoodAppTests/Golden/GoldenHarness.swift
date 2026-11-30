@@ -1,5 +1,4 @@
 import Foundation
-import MCP
 import PeelGoodCore
 import XCTest
 @testable import PeelGoodApp
@@ -22,7 +21,7 @@ final class GoldenHarness {
     let configurator: AppConfigurator
     private(set) var port = 0
     var token: String { api.token }
-    var context: GoldenContext { GoldenContext(port: port, token: token, version: OpenAPI.appVersion) }
+    var context: GoldenContext { GoldenContext(port: port, token: token, version: PeelGoodAPI.appVersion) }
 
     init() {
         let backing = GoldenSettingsBacking()

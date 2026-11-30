@@ -1,3 +1,4 @@
+import FermiumAPI
 import Foundation
 import PeelGoodShared
 import XCTest
@@ -8,7 +9,7 @@ final class GoldenDocsTests: GoldenTestCase {
         let r = await h.golden("docs-openapi-json", h.get("/openapi.json", authorised: false))
         XCTAssertEqual(r.status, 200)
         XCTAssertEqual(r.header("Content-Type"), "application/json; charset=utf-8")
-        XCTAssertEqual(r.text, OpenAPI.document(port: h.port).serialized() + "\n")
+        XCTAssertEqual(r.body, PeelGoodAPI.description.openAPIJSON(port: h.port))
         let withToken = await h.send(h.get("/openapi.json"))
         XCTAssertEqual(withToken?.body, r.body)
     }
@@ -17,7 +18,7 @@ final class GoldenDocsTests: GoldenTestCase {
         let r = await h.golden("docs-html-page", h.get("/", authorised: false))
         XCTAssertEqual(r.status, 200)
         XCTAssertEqual(r.header("Content-Type"), "text/html; charset=utf-8")
-        XCTAssertEqual(r.text, DocsPage.html(port: h.port))
+        XCTAssertEqual(r.text, PeelGoodAPI.description.docsHTML(port: h.port, theme: .paper, intro: PeelGoodAPI.intro(port: h.port)))
     }
 
     func testHeadRequests() async throws {
@@ -37,7 +38,7 @@ final class GoldenConstantsTests: XCTestCase {
         XCTAssertEqual(APISettings.serverInfoURL.lastPathComponent, "server.json")
         XCTAssertEqual(APISettings.folder, AppPaths.support)
         XCTAssertEqual(AppIdentity.supportFolderDisplay, "~/Library/Application Support/" + AppIdentity.folderName)
-        XCTAssertEqual(OpenAPI.tokenShellPath, "~/Library/Application\\ Support/" + AppIdentity.folderName.replacingOccurrences(of: " ", with: "\\ ") + "/token")
+        XCTAssertEqual(PeelGoodAPI.shellTokenPath, "~/Library/Application\\ Support/" + AppIdentity.folderName.replacingOccurrences(of: " ", with: "\\ ") + "/token")
         XCTAssertEqual(APISettings.defaultPort, 47311)
         XCTAssertTrue(APIController.validPorts.contains(APISettings.defaultPort))
     }
@@ -51,12 +52,11 @@ final class GoldenConstantsTests: XCTestCase {
     }
 
     func testLimits() {
-        XCTAssertEqual(APILimits.requestsPerMinute, 120)
-        XCTAssertEqual(APILimits.printsPerMinute, 30)
-        XCTAssertEqual(APILimits.maxBodyBytes, 64 * 1024 * 1024)
-        XCTAssertEqual(APILimits.maxFileBytes, 25 * 1024 * 1024)
-        XCTAssertEqual(APILimits.maxFiles, 10)
-        XCTAssertEqual(APILimits.maxLabels, 50)
-        XCTAssertEqual(MCPSessions.idleTimeout, 3600)
+        XCTAssertEqual(UploadLimits.requestsPerMinute, 120)
+        XCTAssertEqual(UploadLimits.printsPerMinute, 30)
+        XCTAssertEqual(UploadLimits.maxBodyBytes, 64 * 1024 * 1024)
+        XCTAssertEqual(UploadLimits.maxFileBytes, 25 * 1024 * 1024)
+        XCTAssertEqual(UploadLimits.maxFiles, 10)
+        XCTAssertEqual(UploadLimits.maxLabels, 50)
     }
 }
