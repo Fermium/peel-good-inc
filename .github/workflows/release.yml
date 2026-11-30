@@ -7,15 +7,14 @@ on:
 
 jobs:
   release:
-    uses: Fermium/fermium-kit/.github/workflows/mac-release.yml@v0.4.3
+    uses: Fermium/fermium-kit/.github/workflows/mac-release.yml@v0.4.4
     with:
-      kit-ref: v0.4.3
+      kit-ref: v0.4.4
       formula: peelgood
       stamp-plist: false
       swiftpm-cache: true
       cask-source: fermium
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}
-      release-notes: ${{ format('{0}/{1}/releases/tag/{2}', github.server_url, github.repository, github.ref_name) }}
     secrets: inherit
     permissions:
       contents: write

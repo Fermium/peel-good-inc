@@ -10,9 +10,9 @@ concurrency:
 
 jobs:
   ci:
-    uses: Fermium/fermium-kit/.github/workflows/mac-ci.yml@v0.4.3
+    uses: Fermium/fermium-kit/.github/workflows/mac-ci.yml@v0.4.4
     with:
-      kit-ref: v0.4.3
+      kit-ref: v0.4.4
     secrets: inherit
     permissions:
       contents: read
