@@ -7,7 +7,7 @@ on:
 
 jobs:
   release:
-    uses: Fermium/fermium-kit/.github/workflows/mac-release.yml@v0.4.4
+    uses: Fermium/fermium-kit/.github/workflows/mac-release.yml@v0.4.5
     with:
       kit-ref: v0.4.4
       formula: peelgood
