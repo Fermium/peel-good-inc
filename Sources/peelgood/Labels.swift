@@ -80,8 +80,9 @@ struct LabelRun {
         let inv = ctx.inv
         let printers = ctx.defaults.printers()
         let sends = kind != .preview && !inv.has("dry-run")
-        let needsPrinter = kind != .preview
-        var chosen = try ctx.choosePrinter(printers, required: needsPrinter)
+        // A rule may name its own printer, so for files a missing default only counts once the rules have been read.
+        let followsRules = kind == .print || kind == .preview
+        var chosen = try ctx.choosePrinter(printers, required: !followsRules)
 
         let outDir: URL
         if let out = inv["out"] {
@@ -105,13 +106,17 @@ struct LabelRun {
         // way for preview, so it shows what print will do. --printer wins over the rule's printer, like a printer
         // tile does in the app.
         var notes: [String] = []
-        let decision = kind == .print || kind == .preview ? decideByRules(inputs, printers: printers, chosen: chosen?.0) : nil
+        let decision = followsRules ? try decideByRules(inputs, printers: printers, chosen: chosen?.0) : nil
         if let d = decision {
             if ctx.requestedPrinter == nil, d.printer.name != chosen?.0.name { chosen = (d.printer, "rule “\(d.ruleName)”") }
             notes += d.notes
             if sends, d.action != .print {
                 notes.append("“\(d.ruleName)” shows the preview in the app; \(ctx.tool) prints right away.")
             }
+        }
+        // Preview works without a printer, but not when print would fail because the chosen one is missing.
+        if chosen == nil, kind != .preview || ctx.resolver(printers).chosenUnavailable != nil {
+            chosen = try ctx.choosePrinter(printers, required: true)
         }
         let printer = chosen?.0
 
@@ -198,7 +203,7 @@ struct LabelRun {
     }
 
     /// The rule book, when rules apply: --rules, or rules.json exists; never with --no-rules. Read only.
-    private func decideByRules(_ inputs: [URL], printers: [PrinterInfo], chosen: PrinterInfo?) -> RuleDecision? {
+    private func decideByRules(_ inputs: [URL], printers: [PrinterInfo], chosen: PrinterInfo?) throws -> RuleDecision? {
         let inv = ctx.inv
         guard !inv.has("no-rules"), let first = inputs.first else { return nil }
         guard let book = RuleBook.load(from: AppPaths.rulesFile, setAsideBroken: false) else {
@@ -207,9 +212,13 @@ struct LabelRun {
         }
         let resolver = ctx.resolver(printers)
         let context = RuleContext.inspect(first, trigger: .cli, detectCodes: book.needsCodes, readText: book.needsText)
-        return book.decide(context, printers: resolver.eligible, current: chosen,
-                           defaults: { ctx.defaults.options(for: $0).options },
-                           forcedPrinter: ctx.requestedPrinter != nil ? chosen : nil, unattended: ctx.defaults.newFilesAction)
+        do {
+            return try book.decide(context, resolver: resolver, defaults: { ctx.defaults.options(for: $0).options },
+                                   forcedPrinter: ctx.requestedPrinter != nil ? chosen : nil, sizeGiven: inv["size"] != nil,
+                                   unattended: ctx.defaults.newFilesAction)
+        } catch let e as PrinterUnavailable {
+            throw CLIError(e)
+        }
     }
 
     /// Saves the sent PDF to History and makes it Reprint Last Label, like the app does, unless --no-history.
@@ -269,7 +278,10 @@ struct LabelRun {
 
         ctx.say("\(s.bold(url.lastPathComponent)) \(s.dim("\(pages.count) page\(pages.count == 1 ? "" : "s")"))")
         for (i, page) in pages.enumerated() {
-            let label = LabelComposer.compose(page, options)
+            let label: ComposedLabel
+            do { label = try LabelComposer.compose(page, options) } catch let e as LabelComposer.Failed {
+                throw CLIError(e.message, hint: e.fix)
+            }
             labels.append(label)
             let c = label.crop.rect
             let counts = label.codeCounts, readable = counts.verified

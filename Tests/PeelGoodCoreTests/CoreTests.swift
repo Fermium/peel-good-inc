@@ -90,6 +90,45 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r.defaultChoice?.source, .firstEligible)
     }
 
+    /// #31: a chosen printer that's gone, or whose sizes can't be read, is never replaced by another.
+    func testAMissingChosenPrinterHasNoStandIn() throws {
+        let unread = PrinterInfo(name: Self.label.name, makeAndModel: "MUNBYN ITPP941AP", isDefault: true, presets: [])
+        for printers in [[Self.office], [Self.office, unread]] {
+            let r = PrinterResolver(printers: printers, chosen: Self.label.name)
+            XCTAssertNil(r.defaultPrinter)
+            let problem = try XCTUnwrap(r.chosenUnavailable)
+            XCTAssertThrowsError(try RuleBook().decide(RuleContext(trigger: .drop, fileName: "a.pdf", kind: .pdf), resolver: r,
+                                                       defaults: { _ in LabelOptions() })) { XCTAssertEqual($0 as? PrinterUnavailable, problem) }
+        }
+        XCTAssertNil(PrinterResolver(printers: Self.printers, chosen: Self.label.name).chosenUnavailable)
+        let hidden = PrinterResolver(printers: Self.printers, hidden: [Self.label.name], chosen: Self.label.name)
+        XCTAssertEqual(hidden.defaultPrinter?.name, Self.office.name, "someone who hides the chosen printer is done with it")
+        XCTAssertNil(hidden.chosenUnavailable)
+    }
+
+    /// #31: so is a rule's printer, and one that can't take the rule's size.
+    func testARulesPrinterAndSizeHaveNoStandIn() throws {
+        var rule = Rule(name: "Orders", conditions: [RuleCondition(field: .kind, op: .is, values: [FileKind.pdf.rawValue])])
+        func decide(_ printers: [PrinterInfo], chosen: String? = nil, forced: PrinterInfo? = nil, sizeGiven: Bool = false) throws -> RuleDecision? {
+            try RuleBook(rules: [rule]).decide(RuleContext(trigger: .watchedFolder, fileName: "a.pdf", kind: .pdf),
+                                               resolver: PrinterResolver(printers: printers, chosen: chosen),
+                                               defaults: { _ in LabelOptions() }, forcedPrinter: forced, sizeGiven: sizeGiven)
+        }
+        rule.outcome.printer = Self.label.name
+        XCTAssertThrowsError(try decide([Self.office], chosen: Self.office.name)) {
+            XCTAssertEqual($0 as? PrinterUnavailable, .rule("Orders", printer: "Label Printer ITPP941AP"))
+        }
+        XCTAssertEqual(try decide(Self.printers, chosen: "Gone")?.printer.name, Self.label.name, "the rule's printer is enough")
+        XCTAssertEqual(try decide([Self.office], forced: Self.office)?.printer.name, Self.office.name, "someone picked this printer")
+
+        rule.outcome.size = "8.5x11"
+        XCTAssertThrowsError(try decide(Self.printers)) {
+            XCTAssertEqual($0 as? PrinterUnavailable, .size(LabelSize(width: 8.5, height: 11), rule: "Orders", printer: "MUNBYN ITPP941AP"))
+        }
+        XCTAssertNotNil(try decide(Self.printers, sizeGiven: true))
+        XCTAssertEqual(try decide(Self.printers, forced: Self.label)?.notes.count, 1, "on a printer someone picked, it says what it uses")
+    }
+
     /// A saved size the printer can't take falls back to 4x6 with a note; an asked-for size is an error.
     func testSavedSizeFallsBackAskedSizeFails() throws {
         let s = AppSettings.memory()
@@ -119,9 +158,9 @@ final class CoreTests: XCTestCase {
         rule.outcome.copies = 2
         rule.outcome.printer = "munbyn itpp941ap"
         let book = RuleBook(rules: [rule])
-        let r = PrinterResolver(printers: Self.printers)
-        func decide(_ t: RuleTrigger) -> RuleDecision? {
-            book.decide(RuleContext(trigger: t, fileName: "label.pdf", kind: .pdf), printers: r.eligible, current: Self.office,
+        let r = PrinterResolver(printers: Self.printers, chosen: Self.office.name)
+        func decide(_ t: RuleTrigger) throws -> RuleDecision? {
+            try book.decide(RuleContext(trigger: t, fileName: "label.pdf", kind: .pdf), resolver: r,
                         defaults: { _ in LabelOptions() })
         }
         let d = try XCTUnwrap(decide(.cli))
@@ -130,7 +169,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(d.copies, 2)
         XCTAssertEqual(d.options.ink, .crisp)
         XCTAssertTrue(d.options.snapCodes, "codes snap unless the rule says not to")
-        XCTAssertEqual(decide(.drop)?.isFallback, true)
+        XCTAssertEqual(try decide(.drop)?.isFallback, true)
     }
 
     /// #15: a rule can leave barcodes off the dot grid; rules saved before then still snap.
@@ -144,8 +183,7 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(json.contains(#""snap":false"#), json)
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(RuleOutcome()), as: UTF8.self).contains("snap"))
         let d = try XCTUnwrap(RuleBook(rules: [rule]).decide(RuleContext(trigger: .cli, fileName: "cn.pdf", kind: .pdf),
-                                                              printers: PrinterResolver(printers: Self.printers).eligible,
-                                                              current: Self.label, defaults: { _ in LabelOptions() }))
+                                                              resolver: PrinterResolver(printers: Self.printers), defaults: { _ in LabelOptions() }))
         XCTAssertFalse(d.options.snapCodes)
         // A call's snap wins over the rule's.
         XCTAssertTrue(try OptionOverrides(snapCodes: true).apply(to: d.options, on: nil).snapCodes)
@@ -193,20 +231,20 @@ final class CoreTests: XCTestCase {
         var book = RuleBook()
         book.fallback.outcome.action = .review
         book.fallback.outcome.copies = 3
-        func decide(_ t: RuleTrigger, _ unattended: RuleAction = .ask) -> RuleDecision? {
-            book.decide(RuleContext(trigger: t, fileName: "a.pdf", kind: .pdf), printers: Self.printers, current: Self.label,
+        func decide(_ t: RuleTrigger, _ unattended: RuleAction = .ask) throws -> RuleDecision? {
+            try book.decide(RuleContext(trigger: t, fileName: "a.pdf", kind: .pdf), resolver: PrinterResolver(printers: Self.printers),
                         defaults: { _ in LabelOptions() }, unattended: unattended)
         }
-        XCTAssertEqual(decide(.api)?.action, .print, "Everything else's saved action is ignored; the API isn't a watched folder")
-        XCTAssertEqual(decide(.api)?.copies, 1)
-        XCTAssertEqual(decide(.watchedFolder)?.action, .ask)
-        XCTAssertEqual(decide(.watchedFolder, .print)?.action, .print)
+        XCTAssertEqual(try decide(.api)?.action, .print, "Everything else's saved action is ignored; the API isn't a watched folder")
+        XCTAssertEqual(try decide(.api)?.copies, 1)
+        XCTAssertEqual(try decide(.watchedFolder)?.action, .ask)
+        XCTAssertEqual(try decide(.watchedFolder, .print)?.action, .print)
         var rule = Rule(name: "Ask", conditions: [RuleCondition(field: .kind, op: .is, values: [FileKind.pdf.rawValue])])
         rule.outcome.action = .ask
         book.rules = [rule]
-        XCTAssertEqual(decide(.api)?.action, .review, "Ask previews for files handed over")
-        XCTAssertEqual(decide(.clipboard)?.action, .review)
-        XCTAssertEqual(decide(.watchedFolder)?.action, .ask)
+        XCTAssertEqual(try decide(.api)?.action, .review, "Ask previews for files handed over")
+        XCTAssertEqual(try decide(.clipboard)?.action, .review)
+        XCTAssertEqual(try decide(.watchedFolder)?.action, .ask)
         XCTAssertFalse(RuleTrigger.api.isUnattended)
     }
 
@@ -230,15 +268,15 @@ final class CoreTests: XCTestCase {
         rule.outcome.fit = .direct
         rule.outcome.scale = 95
         let book = RuleBook(rules: [rule])
-        func decide(_ t: RuleTrigger, printerFit: FitMode, printerScale: Double = 100) -> RuleDecision? {
-            book.decide(RuleContext(trigger: t, fileName: "label.pdf", kind: .pdf), printers: Self.printers, current: Self.label,
+        func decide(_ t: RuleTrigger, printerFit: FitMode, printerScale: Double = 100) throws -> RuleDecision? {
+            try book.decide(RuleContext(trigger: t, fileName: "label.pdf", kind: .pdf), resolver: PrinterResolver(printers: Self.printers),
                         defaults: { _ in var o = LabelOptions(); o.fit = printerFit; o.scalePercent = printerScale; return o })
         }
         let byRule = try XCTUnwrap(decide(.api, printerFit: .fill, printerScale: 105))
         XCTAssertEqual(byRule.options.fit, .direct, "the rule's direct wins over the printer's fill")
         XCTAssertEqual(byRule.options.scalePercent, 95, "and its scale over the printer's")
-        XCTAssertEqual(decide(.drop, printerFit: .fitPage)?.options.fit, .fitPage, "Everything else uses the printer's setting")
-        XCTAssertEqual(decide(.drop, printerFit: .direct, printerScale: 105)?.options.scalePercent, 105)
+        XCTAssertEqual(try decide(.drop, printerFit: .fitPage)?.options.fit, .fitPage, "Everything else uses the printer's setting")
+        XCTAssertEqual(try decide(.drop, printerFit: .direct, printerScale: 105)?.options.scalePercent, 105)
         XCTAssertEqual(LabelOptions().fit, .fill, "default unchanged: trim and enlarge")
         let call = try OptionOverrides(fit: "fill", scalePercent: 110).apply(to: byRule.options, on: nil)
         XCTAssertEqual(call.fit, .fill, "the call wins over the rule")

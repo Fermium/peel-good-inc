@@ -119,8 +119,50 @@ public enum Printers {
         guard let dests, count > 0 else { return [] }
         defer { cupsFreeDests(count, dests) }
 
-        return (0..<Int(count)).compactMap { info(for: dests + $0) }.filter { $0.name != virtualQueue }
+        let seen = (0..<Int(count)).map { dests + $0 }
+        guard seen.contains(where: { !isAdded($0.pointee) }) else { return infos(seen) }
+        var saved: UnsafeMutablePointer<cups_dest_t>?
+        let savedCount = savedQueues(&saved)
+        defer { cupsFreeDests(savedCount, saved) }
+        return infos(preferringSaved(seen, saved: (0..<Int(savedCount)).compactMap { i in saved.map { $0 + i } }))
     }
+
+    private static func infos(_ dests: [UnsafeMutablePointer<cups_dest_t>]) -> [PrinterInfo] {
+        dests.compactMap(info(for:)).filter { $0.name != virtualQueue }
+    }
+
+    /// `cupsGetDests2` keeps one printer per name. When a saved queue's address isn't the one Bonjour gives
+    /// (ipp:// to a fixed address), it returns the Bonjour printer instead of the queue, without the queue's
+    /// state and sizes (issue #31). This puts the saved queue back.
+    static func preferringSaved(_ seen: [UnsafeMutablePointer<cups_dest_t>],
+                                saved: [UnsafeMutablePointer<cups_dest_t>]) -> [UnsafeMutablePointer<cups_dest_t>] {
+        seen.map { dest in
+            guard !isAdded(dest.pointee), let name = dest.pointee.name,
+                  let queue = saved.first(where: { $0.pointee.name.map { strcasecmp($0, name) == 0 } ?? false && isAdded($0.pointee) })
+            else { return dest }
+            if dest.pointee.is_default != 0 { queue.pointee.is_default = 1 }
+            return queue
+        }
+    }
+
+    /// The scheduler's own queues, without looking on the network. Free them with `cupsFreeDests`.
+    private static func savedQueues(_ dests: inout UnsafeMutablePointer<cups_dest_t>?) -> Int32 {
+        struct Found { var count: Int32 = 0; var dests: UnsafeMutablePointer<cups_dest_t>? }
+        var found = Found()
+        let discovered = cups_ptype_t(CUPS_PRINTER_DISCOVERED.rawValue)
+        _ = withUnsafeMutablePointer(to: &found) { found in
+            cupsEnumDests(0, 1000, nil, 0, discovered, { user, _, dest in
+                guard let found = user?.assumingMemoryBound(to: Found.self), let dest else { return 1 }
+                found.pointee.count = cupsCopyDest(dest, found.pointee.count, &found.pointee.dests)
+                return 1
+            }, found)
+        }
+        dests = found.dests
+        return found.count
+    }
+
+    /// The scheduler gives its own queues this option. A printer without it was only seen on the network.
+    private static func isAdded(_ dest: cups_dest_t) -> Bool { options(of: dest).values["printer-uri-supported"] != nil }
 
     /// The default printer if it's a label printer, else the first label printer.
     public static func defaultLabelPrinter(in printers: [PrinterInfo] = all()) -> PrinterInfo? {
@@ -159,8 +201,8 @@ public enum Printers {
         let isDefault = dest.pointee.is_default != 0
         let (options, damaged) = options(of: dest.pointee)
         if damaged { log.error("\(name, privacy: .public) has damaged options, so its sizes weren't read") }
-        // Without this option the printer was only seen on the network, not added to this Mac. Asking for its
-        // sizes would make CUPS add a temporary queue and wait for the printer, at launch, on the main thread.
+        // For a printer that was only seen on the network, not added to this Mac, asking for its sizes would make
+        // CUPS add a temporary queue and wait for the printer, at launch, on the main thread.
         let isAdded = options["printer-uri-supported"] != nil
 
         let state: PrinterInfo.State = switch options["printer-state"] {

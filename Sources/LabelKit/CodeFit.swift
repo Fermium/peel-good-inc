@@ -405,12 +405,16 @@ enum CodeFit {
         return check.contains { $0.payload == g.code.payload } ? seen : nil
     }
 
+    /// None of the code is on the label.
+    struct OffLabel: Error {}
+
     /// Draws the symbol over the code on the label as whole-dot modules, centred where it was.
     /// Returns the module size in dots. `bitmap` is the label, `dots` dots per point.
-    static func redraw(_ s: ModuleGrid, at g: CodeGeometry, into b: inout GrayBitmap, placement p: Placement, dots: CGFloat) -> Int {
+    static func redraw(_ s: ModuleGrid, at g: CodeGeometry, into b: inout GrayBitmap, placement p: Placement, dots: CGFloat) throws -> Int {
         let t = p.transform
         let lr = g.bounds.applying(t)
         let d = CGRect(x: lr.minX * dots, y: lr.minY * dots, width: lr.width * dots, height: lr.height * dots)
+        guard d.intersects(CGRect(x: 0, y: 0, width: b.width, height: b.height)) else { throw OffLabel() }
         let (nu, nv) = p.rotated ? (s.rows, s.cols) : (s.cols, s.rows)
         let md = Double(d.width) / Double(nu)
         var k = md.rounded()
@@ -420,9 +424,11 @@ enum CodeFit {
         let ox = Int((d.midX - CGFloat(nu * n) / 2).rounded()), oy = Int((d.midY - CGFloat(nv * n) / 2).rounded())
         let white = d.union(CGRect(x: ox, y: oy, width: nu * n, height: nv * n)).insetBy(dx: -CGFloat(n), dy: -CGFloat(n))
         func fill(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int, _ v: UInt8) {
-            for y in max(0, y0)..<min(b.height, max(0, y1)) {
+            // Modules past an edge of the label are empty ranges, not backwards ones.
+            let xs = (x0..<max(x0, x1)).clamped(to: 0..<b.width)
+            for y in (y0..<max(y0, y1)).clamped(to: 0..<b.height) {
                 let row = b.height - 1 - y
-                for x in max(0, x0)..<min(b.width, max(0, x1)) { b[x, row] = v }
+                for x in xs { b[x, row] = v }
             }
         }
         fill(Int(white.minX.rounded(.down)), Int(white.minY.rounded(.down)), Int(white.maxX.rounded(.up)), Int(white.maxY.rounded(.up)), 255)

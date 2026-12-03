@@ -40,7 +40,7 @@ let package = Package(
         .testTarget(name: "PeelGoodRemoteTests", dependencies: ["PeelGoodRemote", "RemoteTestSupport"]),
         .testTarget(name: "PeelGoodCLITests", dependencies: ["PeelGoodCLI", "LabelKit", "PeelGoodCore"]),
         .testTarget(name: "CopyTests", dependencies: [.product(name: "FermiumTesting", package: "fermium-kit")]),
-        .testTarget(name: "PeelGoodAppTests", dependencies: ["PeelGoodApp", "PeelGoodCore", "PeelGoodRemote", "RemoteTestSupport", "LabelKit", .product(name: "FermiumAPI", package: "fermium-api")]),
+        .testTarget(name: "PeelGoodAppTests", dependencies: ["CCups", "PeelGoodApp", "PeelGoodCore", "PeelGoodRemote", "RemoteTestSupport", "LabelKit", .product(name: "FermiumAPI", package: "fermium-api")]),
     ],
     swiftLanguageModes: [.v5]
 )

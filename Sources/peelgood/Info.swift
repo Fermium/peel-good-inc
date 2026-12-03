@@ -56,6 +56,8 @@ func listPrinters(_ ctx: Context) throws -> ExitCode {
     }
     if let used {
         ctx.say("\n\(s.dim("● is used when you don't pass --printer (\(used.1 == "app" ? "chosen in the app" : used.1))."))")
+    } else if let missing = ctx.resolver(printers).chosenUnavailable {
+        ctx.say("\n\(s.warn) \(s.yellow(missing.message))\n  \(s.dim(missing.fix))")
     }
     return .ok
 }

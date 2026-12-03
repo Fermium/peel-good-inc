@@ -5,8 +5,9 @@ import LabelKit
 /// MCP, rules and the command line.
 ///
 /// - Eligible printers take a 4x6 label or smaller and aren't hidden, label printers first.
-/// - The default: the printer chosen in the app if it's eligible, else the system's label printer
-///   (among eligible ones), else the first eligible printer. Hidden printers are never picked.
+/// - The default: the printer chosen in the app. With none chosen (or a hidden one), the system's label
+///   printer (among eligible ones), else the first eligible printer. Hidden printers are never picked.
+/// - A chosen printer that isn't available is never replaced by another: see `chosenUnavailable`.
 /// - A printer asked for by name is matched by `match(_:in:)`; naming a hidden printer still finds it.
 public struct PrinterResolver: Sendable {
     public var printers: [PrinterInfo]
@@ -37,12 +38,23 @@ public struct PrinterResolver: Sendable {
 
     public var defaultChoice: (printer: PrinterInfo, source: Source)? {
         let eligible = eligible
-        if let chosen, let p = eligible.first(where: { $0.name == chosen }) { return (p, .chosen) }
+        if let chosen, !hidden.contains(chosen) { return eligible.first { $0.name == chosen }.map { ($0, .chosen) } }
         if let p = Printers.defaultLabelPrinter(in: eligible) { return (p, .labelPrinter) }
         return eligible.first.map { ($0, .firstEligible) }
     }
 
     public var defaultPrinter: PrinterInfo? { defaultChoice?.printer }
+
+    /// Set when the printer chosen in the app is gone or its sizes can't be read: the print waits or fails.
+    public var chosenUnavailable: PrinterUnavailable? {
+        guard let chosen, !hidden.contains(chosen), defaultChoice == nil else { return nil }
+        return .chosen(displayName(chosen))
+    }
+
+    /// How a printer reads in a message, connected or not.
+    public func displayName(_ name: String) -> String {
+        printers.first { $0.name == name }?.displayName ?? PrinterInfo.displayName(queue: name)
+    }
 
     public enum Scope: Sendable { case eligible, all }
 

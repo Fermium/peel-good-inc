@@ -269,10 +269,21 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
         guard let first = files.first else { return }
         store.refresh()
         Task {
-            guard let plan = try? await JobFlow.plan(files, trigger: trigger, store: store, engine: .shared, forcedPrinter: forcedPrinter,
+            let plan: JobPlan
+            do {
+                guard let p = try await JobFlow.plan(files, trigger: trigger, store: store, engine: .shared, forcedPrinter: forcedPrinter,
                                                      review: review, action: override) else {
-                Log.error(.rules, "no printer for \(first.lastPathComponent)")
-                await ModalAlert.show(NSError(domain: "PeelGood", code: 1, userInfo: [NSLocalizedDescriptionKey: "No label printer found"]))
+                    throw NSError(domain: "PeelGood", code: 1, userInfo: [NSLocalizedDescriptionKey: "No label printer found"])
+                }
+                plan = p
+            } catch {
+                Log.error(.rules, "\(first.lastPathComponent) didn't print: \(error)")
+                // Nobody may be at the Mac for a watched folder: the file waits behind a notification with Print.
+                if trigger == .watchedFolder, let error = error as? PrinterUnavailable {
+                    Notifier.shared.ask(first, detail: error.description)
+                } else {
+                    await ModalAlert.show(error)
+                }
                 return
             }
             if plan.action == .ask {
@@ -424,8 +435,13 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
 
     @objc private func reprintLast() {
         let review = NSEvent.modifierFlags.contains(.option)
-        guard let plan = try? JobFlow.reprintPlan(store: store, review: review) else { return }
-        afterMenuCloses { self.present(JobFlow.makeJob(plan, store: self.store)) }
+        do {
+            guard let plan = try JobFlow.reprintPlan(store: store, review: review) else { return }
+            afterMenuCloses { self.present(JobFlow.makeJob(plan, store: self.store)) }
+        } catch {
+            Log.error(.job, "couldn't reprint the last label: \(error)")
+            Task { await ModalAlert.show(error) }
+        }
     }
 
     @objc private func showLogs() {

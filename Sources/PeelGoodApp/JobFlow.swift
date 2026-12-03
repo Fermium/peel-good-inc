@@ -31,12 +31,18 @@ struct JobPlan {
 enum JobFlow {
     /// The first file's matching rule, with its printer, options, copies and action.
     static func decide(_ files: [URL], trigger: RuleTrigger, store: Store, engine: RuleEngine,
-                       forcedPrinter: PrinterInfo? = nil) async -> RuleDecision? {
+                       forcedPrinter: PrinterInfo? = nil, sizeGiven: Bool = false) async throws -> RuleDecision? {
         guard let first = files.first else { return nil }
         let context = await inspect(first, trigger: trigger, codes: engine.needsCodes, text: engine.needsText)
-        var decision = engine.decide(context, printers: store.eligiblePrinters, current: store.printer,
-                                     defaults: { [store] in store.options(for: $0) }, forcedPrinter: forcedPrinter,
-                                     unattended: store.newFilesAction)
+        func decide() throws -> RuleDecision? {
+            try engine.decide(context, resolver: store.resolver, defaults: { [store] in store.options(for: $0) },
+                              forcedPrinter: forcedPrinter, sizeGiven: sizeGiven, unattended: store.newFilesAction)
+        }
+        var decision: RuleDecision?
+        do { decision = try decide() } catch is PrinterUnavailable {
+            await store.reload()
+            decision = try decide()
+        }
         decision?.notes.insert(contentsOf: context.unread, at: 0)
         if let d = decision {
             Log.info(.rules, "\(first.lastPathComponent): rule \"\(d.rule.name)\" → \(d.printer.name), \(d.options.size), \(d.action.rawValue), \(d.copies) cop\(d.copies == 1 ? "y" : "ies")")
@@ -67,22 +73,26 @@ enum JobFlow {
     ///   - review: show the preview whatever the rule says (⌥ on drop).
     ///   - action: replaces the rule's action (a notification's Print or Preview button).
     /// - Returns: nil when there's no printer.
+    /// - Throws: `PrinterUnavailable` when the printer it should go to isn't there, even after looking again.
     static func plan(_ files: [URL], trigger: RuleTrigger, store: Store, engine: RuleEngine, forcedPrinter: PrinterInfo? = nil,
                      overrides: OptionOverrides = OptionOverrides(), copies: Int? = nil, review: Bool = false,
                      action: RuleAction? = nil) async throws -> JobPlan? {
-        guard let d = await decide(files, trigger: trigger, store: store, engine: engine, forcedPrinter: forcedPrinter) else { return nil }
+        guard let d = try await decide(files, trigger: trigger, store: store, engine: engine, forcedPrinter: forcedPrinter,
+                                       sizeGiven: overrides.size != nil) else { return nil }
         let options = try overrides.apply(to: d.options, on: d.printer)
         let action = action ?? d.action
         return JobPlan(files: files, printer: d.printer, options: options, copies: try copies.map { try OptionOverrides.copies($0) } ?? d.copies,
                        action: action, review: review || store.alwaysReview || action != .print, decision: d)
     }
 
-    /// Reprint Last Label: the saved label PDF is already label-sized, so it prints 1:1 on the same printer
-    /// (or the default one, if that's gone).
+    /// Reprint Last Label: the saved label PDF is already label-sized, so it prints 1:1 on the same printer, never another.
     static func reprintPlan(store: Store, copies: Int? = nil, review: Bool = false) throws -> JobPlan? {
-        guard let last = store.lastPrint, let printer = store.resolver.find(last.printer) ?? store.printer else { return nil }
+        guard let last = store.lastPrint else { return nil }
+        guard let printer = store.resolver.find(last.printer), let size = printer.resolve(last.size) else {
+            throw PrinterUnavailable.last(store.resolver.displayName(last.printer))
+        }
         var options = store.options(for: printer)
-        options.size = printer.resolve(last.size) ?? last.size
+        options.size = size
         options.crop = .none
         options.fit = .fill   // the saved PDF is label-sized: 1:1 whatever the printer's Scaling
         options.nudgeMM = .zero

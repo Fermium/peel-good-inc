@@ -23,28 +23,28 @@ func customsForm() -> SourcePage {
     }
 }
 
-@Test func snappingNeverShrinksTheLabelByMoreThanFivePercent() {
+@Test func snappingNeverShrinksTheLabelByMoreThanFivePercent() throws {
     var o = LabelOptions()
     o.crop = .content
     o.snapCodes = false
-    let plain = LabelComposer.compose(customsForm(), o)
+    let plain = try LabelComposer.compose(customsForm(), o)
     o.snapCodes = true
-    let snapped = LabelComposer.compose(customsForm(), o)
+    let snapped = try LabelComposer.compose(customsForm(), o)
     #expect(plain.scale > 1.02, "trimmed and enlarged: \(plain.scale)")
     #expect(snapped.scale >= plain.scale * CodeFit.maxShrink, "snapped \(snapped.scale) vs unsnapped \(plain.scale)")
     #expect(snapped.missingCodes.isEmpty, "the code still scans")
     #expect(snapped.clip.isEmpty)
 }
 
-@Test func snappingStillUsesWholeDotsWithinFivePercent() {
+@Test func snappingStillUsesWholeDotsWithinFivePercent() throws {
     // 0.73 pt bars: 2.03 dots at 100%, so 2 dots costs about 1.5%.
     var o = LabelOptions()
     o.crop = .none
-    let label = LabelComposer.compose(codePage(module: 0.73), o)
+    let label = try LabelComposer.compose(codePage(module: 0.73), o)
     let bars = label.codeReports.first { $0.symbology == "Code128" }!
     #expect(abs(bars.moduleDots - bars.moduleDots.rounded()) < 1e-9)
     o.snapCodes = false
-    #expect(label.scale >= LabelComposer.compose(codePage(module: 0.73), o).scale * CodeFit.maxShrink)
+    #expect(try label.scale >= LabelComposer.compose(codePage(module: 0.73), o).scale * CodeFit.maxShrink)
 }
 
 /// A page whose ink runs to 1 pt from each edge, like a Click & Drop label trimmed out of an A4 despatch note.
@@ -59,10 +59,10 @@ func fullPage() -> SourcePage {
     }
 }
 
-@Test func fillKeepsAFullPageOnTheLabelAfterTheNudge() {
+@Test func fillKeepsAFullPageOnTheLabelAfterTheNudge() throws {
     var o = LabelOptions()
     o.nudgeMM = CGPoint(x: 2, y: 0)
-    let label = LabelComposer.compose(fullPage(), o)
+    let label = try LabelComposer.compose(fullPage(), o)
     let ink = label.crop.ink.applying(label.placement.transform)
     #expect(ink.minX >= -0.01 && ink.maxX <= 288.01, "ink on the label: \(ink)")
     #expect(label.clip.isEmpty, "\(label.clip)")
@@ -70,14 +70,14 @@ func fullPage() -> SourcePage {
     #expect(label.scale > 0.95)
 }
 
-@Test func fillIgnoresANudgeThePaddingAbsorbs() {
+@Test func fillIgnoresANudgeThePaddingAbsorbs() throws {
     // The frame is 14 pt in: with 2 mm padding, a 2 mm nudge only moves white padding off the edge.
     var o = LabelOptions()
     o.crop = .content
     o.snapCodes = false
-    let still = LabelComposer.compose(customsForm(), o)
+    let still = try LabelComposer.compose(customsForm(), o)
     o.nudgeMM = CGPoint(x: 2, y: 0)
-    let nudged = LabelComposer.compose(customsForm(), o)
+    let nudged = try LabelComposer.compose(customsForm(), o)
     #expect(abs(nudged.scale - still.scale) < 1e-6)
     #expect(nudged.clip.isEmpty)
 }

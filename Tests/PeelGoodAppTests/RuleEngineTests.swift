@@ -9,11 +9,11 @@ import XCTest
 final class RuleEngineTests: XCTestCase {
     let printers = RulesPreviewData.printers
 
-    private func decide(_ engine: RuleEngine, _ trigger: RuleTrigger, unattended: RuleAction = .ask) -> RuleDecision? {
+    private func decide(_ engine: RuleEngine, _ trigger: RuleTrigger, unattended: RuleAction = .ask) throws -> RuleDecision? {
         let ctx = RuleContext(trigger: trigger, fileName: "label.pdf", kind: .pdf)
         var defaults = LabelOptions()
         defaults.ink = .photo
-        return engine.decide(ctx, printers: printers, current: printers[0], defaults: { _ in defaults }, unattended: unattended)
+        return try engine.decide(ctx, resolver: PrinterResolver(printers: printers, chosen: printers[0].name), defaults: { _ in defaults }, unattended: unattended)
     }
 
     /// Everything else uses the default printer and its settings, whatever an older version saved in it.
@@ -33,18 +33,18 @@ final class RuleEngineTests: XCTestCase {
     }
 
     /// Rules > New files decides for watched folders; files you hand over print, and Ask becomes the preview.
-    func testNewFilesActionAppliesToUnattendedFilesOnly() {
+    func testNewFilesActionAppliesToUnattendedFilesOnly() throws {
         let engine = RuleEngine(fileURL: nil)
-        XCTAssertEqual(decide(engine, .watchedFolder)?.action, .ask)
-        XCTAssertEqual(decide(engine, .watchedFolder, unattended: .print)?.action, .print)
-        XCTAssertEqual(decide(engine, .watchedFolder, unattended: .review)?.action, .review)
-        XCTAssertEqual(decide(engine, .drop, unattended: .review)?.action, .print)
+        XCTAssertEqual(try decide(engine, .watchedFolder)?.action, .ask)
+        XCTAssertEqual(try decide(engine, .watchedFolder, unattended: .print)?.action, .print)
+        XCTAssertEqual(try decide(engine, .watchedFolder, unattended: .review)?.action, .review)
+        XCTAssertEqual(try decide(engine, .drop, unattended: .review)?.action, .print)
 
         var rule = Rule(name: "PDFs", conditions: [RuleCondition(field: .kind, op: .is, values: [FileKind.pdf.rawValue])])
         rule.outcome.action = .ask
         engine.rules = [rule]
-        XCTAssertEqual(decide(engine, .watchedFolder, unattended: .print)?.action, .ask, "the rule wins")
-        XCTAssertEqual(decide(engine, .drop)?.action, .review)
+        XCTAssertEqual(try decide(engine, .watchedFolder, unattended: .print)?.action, .ask, "the rule wins")
+        XCTAssertEqual(try decide(engine, .drop)?.action, .review)
     }
 
     /// Rules saved with the old per-rule sound still load; the sound isn't written back.
