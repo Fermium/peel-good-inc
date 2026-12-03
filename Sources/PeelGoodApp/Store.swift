@@ -13,12 +13,25 @@ final class Store: ObservableObject {
     @Published private(set) var printers: [PrinterInfo] = []
 
     private var refreshing = false
+    /// Lists the printers; tests pass their own. The flag asks for each Zebra's status too.
+    private let list: @Sendable (AppSettings, _ status: Bool) -> [PrinterInfo]
 
     /// The first list is read synchronously so the app starts with printers.
-    init(settings: AppSettings = .userDefaults(.standard)) {
+    init(settings: AppSettings = .userDefaults(.standard),
+         list: @escaping @Sendable (AppSettings, Bool) -> [PrinterInfo] = { $0.printers(zebraStatus: $1 ? $0.zebraStatus() : [:]) }) {
         self.settings = settings
-        printers = settings.printers()
+        self.list = list
+        printers = list(settings, false)
     }
+
+    /// The printers as they are now. `printers` can be a refresh behind.
+    func currentPrinters() async -> [PrinterInfo] {
+        let settings = settings, list = list
+        return await Task.detached(priority: .userInitiated) { list(settings, true) }.value
+    }
+
+    /// Waits for a new list, before a print gives up on a printer that may be back.
+    func reload() async { printers = await currentPrinters() }
 
     /// Asking CUPS can take seconds (it contacts each printer), so refresh in the background
     /// and keep showing the last list meanwhile.
@@ -26,8 +39,7 @@ final class Store: ObservableObject {
         guard !refreshing else { return }
         refreshing = true
         Task {
-            let settings = settings
-            let fresh = await Task.detached(priority: .userInitiated) { settings.printers(zebraStatus: settings.zebraStatus()) }.value
+            let fresh = await currentPrinters()
             refreshing = false
             if fresh.map(\.name) != printers.map(\.name) || fresh.map(\.state) != printers.map(\.state)
                 || fresh.map(\.presets.count) != printers.map(\.presets.count) || fresh.map(\.problem) != printers.map(\.problem)
@@ -42,8 +54,8 @@ final class Store: ObservableObject {
     /// Printers that can take a 4x6 or smaller label and aren't hidden: label printers first.
     var eligiblePrinters: [PrinterInfo] { resolver.eligible }
 
-    /// The printer plain drops go to: the one chosen in the menu or Settings, else the label printer,
-    /// else the first that takes 4x6. Never a hidden one.
+    /// The printer plain drops go to: the one chosen in the menu or Settings, nil while it isn't available.
+    /// With none chosen, the label printer, else the first that takes 4x6. Never a hidden one.
     var printer: PrinterInfo? {
         get { resolver.defaultPrinter }
         set { change { settings.printerName = newValue?.name } }
@@ -130,6 +142,12 @@ final class Store: ObservableObject {
     func forgetZebra(named name: String) {
         change { settings.forgetZebra(named: name) }
         printers.removeAll { $0.name == name }
+        unchoose(name)
+    }
+
+    /// After someone removes the chosen printer on purpose, the default is picked again.
+    func unchoose(_ name: String) {
+        if settings.printerName == name { change { settings.printerName = nil } }
     }
 
     func ignoreZebra(_ discoveryID: String) {

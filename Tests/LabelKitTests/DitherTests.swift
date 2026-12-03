@@ -171,7 +171,7 @@ func codesStillScanWhenDithered(_ ink: InkMode) throws {
     var o = LabelOptions()
     o.ink = ink
     for (i, page) in pages.enumerated() {
-        let label = LabelComposer.compose(page, o)
+        let label = try LabelComposer.compose(page, o)
         #expect(label.ink == ink)
         #expect(!label.expectedCodes.isEmpty, "page \(i)")
         #expect(label.missingCodes.isEmpty, "page \(i): \(label.missingCodes.map(\.symbology))")
@@ -179,13 +179,13 @@ func codesStillScanWhenDithered(_ ink: InkMode) throws {
 }
 
 @Test(arguments: [InkMode.photo, .halftone])
-func codeAreasMatchCrispExactly(_ ink: InkMode) {
+func codeAreasMatchCrispExactly(_ ink: InkMode) throws {
     for (gray, page) in [(false, codePage()), (true, codesOnGray())] {
         var o = LabelOptions()
         o.ink = .crisp
-        let crisp = LabelComposer.compose(page, o)
+        let crisp = try LabelComposer.compose(page, o)
         o.ink = ink
-        let other = LabelComposer.compose(page, o)
+        let other = try LabelComposer.compose(page, o)
         #expect(!other.codeAreas.isEmpty)
         #expect(other.codeAreas == crisp.codeAreas)
         let b = other.bitmap, c = crisp.bitmap
@@ -218,24 +218,24 @@ func codeAreasMatchCrispExactly(_ ink: InkMode) {
     #expect(m.count == 0)
 }
 
-@Test func autoStillPicksCrispForCodesAndPhotoForGrays() {
-    #expect(LabelComposer.compose(codesOnGray(), LabelOptions()).ink == .crisp)
+@Test func autoStillPicksCrispForCodesAndPhotoForGrays() throws {
+    #expect(try LabelComposer.compose(codesOnGray(), LabelOptions()).ink == .crisp)
     let gradient = SourcePage(size: CGSize(width: 288, height: 432)) { ctx in
         let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(),
                            colors: [CGColor(gray: 0, alpha: 1), CGColor(gray: 1, alpha: 1)] as CFArray, locations: nil)!
         ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 432), options: [])
     }
-    #expect(LabelComposer.compose(gradient, LabelOptions()).ink == .photo)
+    #expect(try LabelComposer.compose(gradient, LabelOptions()).ink == .photo)
 }
 
-@Test func stepWedgeHasElevenPatches() {
+@Test func stepWedgeHasElevenPatches() throws {
     let page = TestPattern.stepWedge(size: .fourBySix)
     var o = LabelOptions()
     o.crop = .none
     o.ink = .photo
     o.toneGamma = 1
     o.protectText = false
-    let label = LabelComposer.compose(page, o)
+    let label = try LabelComposer.compose(page, o)
     #expect(TestPattern.wedgeSteps.count == 11)
     #expect(label.bitmap.pixels.allSatisfy { $0 == 0 || $0 == 255 })
     // Darker overall than white, lighter than solid.

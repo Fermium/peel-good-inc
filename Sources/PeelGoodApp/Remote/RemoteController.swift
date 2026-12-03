@@ -402,15 +402,20 @@ final class RemoteController: ObservableObject {
             guard d.forced || !plan.review else { return .waiting }
             guard d.fits(copies: plan.copies) else { return .overLimit }
             // Fresh, not the list from the last refresh: this decides whether the label waits.
-            let settings = store.settings, name = plan.printer.name
-            let now = await Task.detached { settings.printers(zebraStatus: settings.zebraStatus()) }.value.first { $0.name == name }
-            if now?.state == .stopped { return .notReady(now?.problem ?? "The printer stopped") }
+            let name = plan.printer.name
+            guard let now = await store.currentPrinters().first(where: { $0.name == name }) else {
+                return .notReady(PrinterUnavailable.last(plan.printer.displayName).description)
+            }
+            if now.state == .stopped { return .notReady(now.problem ?? "The printer stopped") }
             let (outcome, labels) = await JobFlow.runQuietly(plan, store: store, sender: sender)
             switch outcome {
             case .printed: return .sent(labels: labels)
             case .cancelled: return .cancelled
             case .failed(let reason): return .failed(reason)
             }
+        } catch let e as PrinterUnavailable {
+            // Nothing went out, so it waits for the printer.
+            return .notReady(e.description)
         } catch {
             return .failed("\(error)")
         }

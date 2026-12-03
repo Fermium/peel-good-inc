@@ -194,18 +194,38 @@ public enum LabelComposer {
     /// Above this share of perfectly flat gray (among smooth gray), auto picks halftone over photo.
     static let flatThreshold = 0.7
 
-    public static func compose(_ page: SourcePage, _ o: LabelOptions) -> ComposedLabel {
-        let label = compose(page, o, redraw: true)
+    /// The page can't become a label of this size.
+    public enum Failed: Error, Equatable, LocalizedError, CustomStringConvertible {
+        /// A code would land wholly off the label.
+        case codeOffLabel(String, LabelSize)
+        case tooSmall(LabelSize)
+
+        public var message: String {
+            switch self {
+            case .codeOffLabel(let symbology, let size): "The \(symbology) code doesn't fit on \(size.primary) labels"
+            case .tooSmall(let size): "Peel Good can't print labels as small as \(size.primary)"
+            }
+        }
+        public var fix: String { "Use a bigger label" }
+        public var description: String { "\(message)\n\(fix)" }
+        public var errorDescription: String? { message }
+        public var recoverySuggestion: String? { fix }
+    }
+
+    public static func compose(_ page: SourcePage, _ o: LabelOptions) throws -> ComposedLabel {
+        let label = try compose(page, o, redraw: true)
         // A redrawn code that no longer scans means the redraw went wrong: fall back to the drawing as is.
         let broken = label.missingCodes.contains { m in label.codeReports.contains { $0.payload == m.payload && $0.redrawn } }
         guard broken else { return label }
-        let plain = compose(page, o, redraw: false)
+        let plain = try compose(page, o, redraw: false)
         return plain.missingCodes.count < label.missingCodes.count ? plain : label
     }
 
-    static func compose(_ page: SourcePage, _ o: LabelOptions, redraw: Bool) -> ComposedLabel {
+    static func compose(_ page: SourcePage, _ o: LabelOptions, redraw: Bool) throws -> ComposedLabel {
         let mm: CGFloat = 72 / 25.4
         let dots = CGFloat(o.dpi) / 72
+        // The checks below look at each dot's neighbours.
+        guard min(o.size.points.width, o.size.points.height) * dots >= 3 else { throw Failed.tooSmall(o.size) }
         let asIs = o.fit == .fitPage, direct = o.fit == .direct
         var crop = Cropper.crop(page, mode: asIs || direct ? .none : o.crop, padding: CGFloat(o.paddingMM) * mm, target: o.size)
         let expected = crop.barcodes.filter { crop.rect.intersects($0.rect) }
@@ -299,7 +319,11 @@ public enum LabelComposer {
         if o.snapCodes && redraw {
             for g in geometry where !g.isLinear && c.contains(g.bounds) {
                 guard let symbol = CodeFit.symbol(g, on: page) else { continue }
-                redrawnDots[g.code.payload] = CodeFit.redraw(symbol, at: g, into: &bitmap, placement: placement, dots: dots)
+                do {
+                    redrawnDots[g.code.payload] = try CodeFit.redraw(symbol, at: g, into: &bitmap, placement: placement, dots: dots)
+                } catch is CodeFit.OffLabel {
+                    throw Failed.codeOffLabel(g.code.symbology, o.size)
+                }
             }
         }
 

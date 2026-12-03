@@ -49,38 +49,38 @@ func letterPage(labelLandscape: Bool = false) -> SourcePage {
     }
 }
 
-@Test func findsLabelOnLetterPage() {
+@Test func findsLabelOnLetterPage() throws {
     var o = LabelOptions()
     o.paddingMM = 0
-    let label = LabelComposer.compose(letterPage(), o)
+    let label = try LabelComposer.compose(letterPage(), o)
     #expect(abs(label.crop.rect.minX - 35) < 4)
     #expect(abs(label.crop.rect.width - 290) < 6)
     #expect(abs(label.crop.rect.height - 434) < 6)
     #expect(!label.rotated)
 }
 
-@Test func rotatesLandscapeLabel() {
-    let label = LabelComposer.compose(letterPage(labelLandscape: true), LabelOptions())
+@Test func rotatesLandscapeLabel() throws {
+    let label = try LabelComposer.compose(letterPage(labelLandscape: true), LabelOptions())
     #expect(label.rotated)
     #expect(label.scale > 0.9)
 }
 
-@Test func outputIsLabelSizedAndOneBit() {
+@Test func outputIsLabelSizedAndOneBit() throws {
     var o = LabelOptions()
     o.size = LabelSize(width: 2.25, height: 1.25)
-    let label = LabelComposer.compose(letterPage(), o)
+    let label = try LabelComposer.compose(letterPage(), o)
     #expect(label.bitmap.width == 450 && label.bitmap.height == 250)
     #expect(label.bitmap.pixels.allSatisfy { $0 == 0 || $0 == 255 })
 }
 
-@Test func picksPhotoForGradients() {
+@Test func picksPhotoForGradients() throws {
     let gradient = SourcePage(size: CGSize(width: 288, height: 432)) { ctx in
         let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(),
                            colors: [CGColor(gray: 0, alpha: 1), CGColor(gray: 1, alpha: 1)] as CFArray, locations: nil)!
         ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 432), options: [])
     }
-    #expect(LabelComposer.compose(gradient, LabelOptions()).ink == .photo)
-    #expect(LabelComposer.compose(letterPage(), LabelOptions()).ink == .crisp)
+    #expect(try LabelComposer.compose(gradient, LabelOptions()).ink == .photo)
+    #expect(try LabelComposer.compose(letterPage(), LabelOptions()).ink == .crisp)
 }
 
 // MARK: Dot-grid fit
@@ -179,9 +179,9 @@ func codePage(size: CGSize = CGSize(width: 288, height: 432), turned: Bool = fal
     }
 }
 
-@Test func fitsCodesToDotGrid() {
+@Test func fitsCodesToDotGrid() throws {
     // 0.73 pt bars are 2.03 dots at 100%: 2 dots is well within snapping's 5%.
-    let label = LabelComposer.compose(codePage(module: 0.73), LabelOptions())
+    let label = try LabelComposer.compose(codePage(module: 0.73), LabelOptions())
     #expect(label.missingCodes.isEmpty)
     let bars = label.codeReports.first { $0.symbology == "Code128" }!
     #expect(abs(bars.moduleDots - bars.moduleDots.rounded()) < 1e-9 && !bars.redrawn)
@@ -194,40 +194,40 @@ func codePage(size: CGSize = CGSize(width: 288, height: 432), turned: Bool = fal
 
     var off = LabelOptions()
     off.snapCodes = false
-    let plain = LabelComposer.compose(codePage(), off)
+    let plain = try LabelComposer.compose(codePage(), off)
     #expect(plain.codeReports.allSatisfy { !$0.redrawn })
     #expect(plain.placement.scale == min(288 / plain.crop.rect.width, 432 / plain.crop.rect.height))
 }
 
-@Test func prefersPicketFenceOnNearTie() {
+@Test func prefersPicketFenceOnNearTie() throws {
     // A square page fits a 4x6 label equally either way; bars lying flat would print as a ladder.
     let page = codePage(size: CGSize(width: 300, height: 300), turned: true)
     var o = LabelOptions()
     o.crop = .none
-    let label = LabelComposer.compose(page, o)
+    let label = try LabelComposer.compose(page, o)
     #expect(label.rotated)
     #expect(label.codeReports.first { $0.symbology == "Code128" }?.picketFence == true)
     o.snapCodes = false
-    #expect(!LabelComposer.compose(page, o).rotated)
+    #expect(try !LabelComposer.compose(page, o).rotated)
 }
 
-@Test func warnsWhenBarsAreTooThin() {
+@Test func warnsWhenBarsAreTooThin() throws {
     var o = LabelOptions()
     o.size = LabelSize(width: 2, height: 1.25)
-    let label = LabelComposer.compose(codePage(), o)
+    let label = try LabelComposer.compose(codePage(), o)
     let bars = label.codeReports.first { $0.symbology == "Code128" }
     #expect(bars?.severity == .error)
     #expect(label.warnings.contains { $0.contains("Code128") && $0.contains("too small to scan") })
 }
 
-@Test func picksHalftoneForFlatGrays() {
+@Test func picksHalftoneForFlatGrays() throws {
     let flat = SourcePage(size: CGSize(width: 288, height: 432)) { ctx in
         ctx.setFillColor(gray: 0.55, alpha: 1)
         ctx.fill(CGRect(x: 20, y: 60, width: 248, height: 300))
         ctx.setFillColor(gray: 0.3, alpha: 1)
         ctx.fill(CGRect(x: 20, y: 370, width: 248, height: 40))
     }
-    #expect(LabelComposer.compose(flat, LabelOptions()).ink == .halftone)
+    #expect(try LabelComposer.compose(flat, LabelOptions()).ink == .halftone)
 }
 
 /// The popover, the API/MCP and the CLI all report from `codeCounts` and `reportableWarnings`:
@@ -237,7 +237,7 @@ func codePage(size: CGSize = CGSize(width: 288, height: 432), turned: Bool = fal
     for w in stride(from: 2.0, through: 4.0, by: 0.25) {
         var o = LabelOptions()
         o.size = LabelSize(width: w, height: w * 1.5)
-        let label = LabelComposer.compose(codePage(), o)
+        let label = try LabelComposer.compose(codePage(), o)
         if label.codeReports.contains(where: { $0.severity == .caution && $0.message != nil }) { found = label; break }
     }
     let label = try #require(found, "some size gives a caution")
@@ -249,7 +249,7 @@ func codePage(size: CGSize = CGSize(width: 288, height: 432), turned: Bool = fal
 
     var small = LabelOptions()
     small.size = LabelSize(width: 2, height: 1.25)
-    let tooSmall = LabelComposer.compose(codePage(), small)
+    let tooSmall = try LabelComposer.compose(codePage(), small)
     #expect(tooSmall.reportableWarnings.contains { $0.contains("too small to scan") }, "errors are still reported")
 
     let counts = [label, tooSmall].codeCounts

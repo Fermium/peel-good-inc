@@ -29,7 +29,7 @@ final class PrintJob: ObservableObject {
     let countdownSeconds: Double
     /// Copies of the whole set of labels.
     var copies = 1
-    /// Notes from the matching rule (e.g. its printer isn't connected), shown with the warnings.
+    /// Notes from the matching rule (e.g. the printer can't take its size), shown with the warnings.
     var notes: [String] = []
     var onFinish: () -> Void = {}
     /// Called with the saved PDF once the printer has accepted the job.
@@ -166,7 +166,7 @@ final class PrintJob: ObservableObject {
 
     /// Every page of every file becomes a label, in order.
     nonisolated static func composeAll(_ files: [URL], _ o: LabelOptions) throws -> [ComposedLabel] {
-        try files.flatMap { try DocumentLoader.load($0).map { LabelComposer.compose($0, o) } }
+        try files.flatMap { try DocumentLoader.load($0).map { try LabelComposer.compose($0, o) } }
     }
 
     func beginCountdown() {

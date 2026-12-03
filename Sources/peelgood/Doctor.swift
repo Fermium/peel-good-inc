@@ -55,6 +55,8 @@ struct Doctor {
             if let note = ctx.defaults.options(for: p).note {
                 add("Printers", .warning, note, fix: "Pick a size in Settings > Printers.")
             }
+        } else if let missing = ctx.resolver(printers).chosenUnavailable {
+            add("Printers", .failed, missing.message, fix: missing.fix)
         } else if !printers.isEmpty {
             add("Printers", .warning, "No default label printer", fix: "Pass --printer, or set PEELGOOD_PRINTER.")
         }

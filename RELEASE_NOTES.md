@@ -1,1 +1,1 @@
-Peel Good no longer crashes at launch when it finds a network printer that was never added to this Mac
+Peel Good prints on the printer you chose and never switches to another one

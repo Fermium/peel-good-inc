@@ -70,6 +70,7 @@ struct Context {
         }
         if let choice = resolver.defaultChoice { return (choice.printer, choice.source.rawValue) }
         guard required else { return nil }
+        if let missing = resolver.chosenUnavailable { throw CLIError(missing) }
         throw CLIError(printers.isEmpty ? "no printers on this Mac" : "no label printer found",
                        hint: printers.isEmpty ? "Add one in System Settings > Printers & Scanners."
                                               : "Pass --printer NAME. `\(tool) printers` lists them.", code: .printer)
@@ -89,6 +90,10 @@ struct Context {
         guard let app = enclosingApp, let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) else { return ("dev", nil) }
         return (info["CFBundleShortVersionString"] as? String ?? "dev", info["CFBundleVersion"] as? String)
     }
+}
+
+extension CLIError {
+    init(_ e: PrinterUnavailable) { self.init(e.message, hint: e.fix, code: .printer) }
 }
 
 /// `~/x` for paths in the home folder.

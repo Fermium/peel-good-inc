@@ -327,6 +327,7 @@ struct PrintersPane: View {
                 do {
                     try await Task.detached { try PrinterRemoval.removeFromMac(name) }.value
                     Log.notice(.app, "removed printer \(name)")
+                    store.unchoose(name)
                     store.refresh()
                     selection = store.printer?.name
                 } catch {
@@ -491,8 +492,7 @@ struct PrinterDetail: View {
         let size = o.size
         let page = TestLabel.inkSample.page(size: size, title: printer.displayName)
         Task.detached {
-            let label = LabelComposer.compose(page, o)
-            let image = label.bitmap.cgImage().map { NSImage(cgImage: $0, size: size.points) }
+            let image = (try? LabelComposer.compose(page, o))?.bitmap.cgImage().map { NSImage(cgImage: $0, size: size.points) }
             await MainActor.run { preview = image }
         }
     }

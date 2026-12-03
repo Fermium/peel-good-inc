@@ -93,7 +93,9 @@ final class AppLabelService: LabelService {
         store.refresh()
         guard let last = store.lastPrint else { throw APIError.notFound("Nothing printed yet.", code: "no_last_print") }
         let plan: JobPlan?
-        do { plan = try JobFlow.reprintPlan(store: store, copies: copies) } catch let e as OptionError { throw APIError(e) }
+        do { plan = try JobFlow.reprintPlan(store: store, copies: copies) }
+        catch let e as OptionError { throw APIError(e) }
+        catch let e as PrinterUnavailable { throw APIError(e) }
         guard let plan else { throw APIError.notFound("Printer \(last.printer) not found.", code: "printer_not_found") }
         return try await run(plan.files, plan: plan, source: APIJob.Source.reprint)
     }
@@ -116,6 +118,8 @@ final class AppLabelService: LabelService {
             }
             return plan
         } catch let e as OptionError {
+            throw APIError(e)
+        } catch let e as PrinterUnavailable {
             throw APIError(e)
         }
     }

@@ -225,6 +225,14 @@ extension APIError {
     init(_ e: OptionError) {
         self.init(status: e.isUnsupported ? 422 : 400, code: e.code, message: e.message)
     }
+
+    init(_ e: PrinterUnavailable) {
+        if case .size = e {
+            self = .unprocessable(e.description, code: "unsupported_size")
+        } else {
+            self = .notFound(e.description, code: "printer_not_found")
+        }
+    }
 }
 
 extension APIPrintRequest {

@@ -94,7 +94,7 @@ public struct RuleDecision {
     public var copies: Int
     /// "Everything else" is always `.general`.
     public var tag: RuleTag
-    /// Why something differs from the rule, e.g. its printer isn't connected.
+    /// Why something differs from the rule, e.g. the printer it was dropped on can't take its size.
     public var notes: [String]
 
     /// "Everything else", or the rule's name.
@@ -180,32 +180,43 @@ public struct RuleBook: Codable {
 
     /// Picks printer and options for a file.
     /// - Parameters:
-    ///   - printers: the printers a rule may name (eligible ones); matched like everywhere else (`PrinterResolver.match`).
-    ///   - current: the default printer, used when the rule doesn't name one or its printer is missing.
+    ///   - resolver: the printers a rule may name (eligible ones), and the default, used when the rule doesn't name one.
     ///   - defaults: the remembered options for a printer (`AppSettings.options(for:)`).
     ///   - forcedPrinter: the printer tile the file was dropped on, or the API's printer; it wins over the rule's.
+    ///   - sizeGiven: the caller sets the size itself, so the rule's doesn't count.
     ///   - unattended: what a rule without an action does with files from watched folders (Rules > New files).
     /// - Returns: nil only when there's no printer at all.
+    /// - Throws: `PrinterUnavailable` when the rule's or the chosen printer is missing, or can't take the rule's size.
+    ///   Another printer may hold other labels, so it's never used instead (issue #31).
     /// "Everything else" always uses the default printer and its settings; its saved outcome is ignored.
-    public func decide(_ context: RuleContext, printers: [PrinterInfo], current: PrinterInfo?,
+    public func decide(_ context: RuleContext, resolver: PrinterResolver,
                        defaults: (PrinterInfo) -> LabelOptions, forcedPrinter: PrinterInfo? = nil,
-                       unattended: RuleAction = .ask) -> RuleDecision? {
+                       sizeGiven: Bool = false, unattended: RuleAction = .ask) throws -> RuleDecision? {
         let rule = match(context)
         let isFallback = rule.id == fallback.id
         let o = isFallback ? RuleOutcome() : rule.outcome
         var notes: [String] = []
 
-        var printer = current
-        if let name = o.printer {
-            if let p = PrinterResolver.match(name, in: printers) { printer = p }
-            else if let current { notes.append("The rule's printer isn't connected, so this uses \(current.displayName)") }
+        let printer: PrinterInfo
+        if let forcedPrinter {
+            printer = forcedPrinter
+        } else if let name = o.printer {
+            guard let p = resolver.find(name, in: .eligible) else {
+                throw PrinterUnavailable.rule(rule.displayName, printer: resolver.displayName(name))
+            }
+            printer = p
+        } else if let p = resolver.defaultPrinter {
+            printer = p
+        } else if let missing = resolver.chosenUnavailable {
+            throw missing
+        } else {
+            return nil
         }
-        if let forcedPrinter { printer = forcedPrinter }
-        guard let printer else { return nil }
 
         var options = defaults(printer)
-        if let size = o.labelSize {
+        if let size = o.labelSize, !sizeGiven {
             if let resolved = printer.resolve(size) { options.size = resolved }
+            else if forcedPrinter == nil { throw PrinterUnavailable.size(size, rule: rule.displayName, printer: printer.displayName) }
             else { notes.append("\(printer.displayName) can't take \(size.display) labels, so this uses \(options.size.display)") }
         }
         if let fit = o.fit { options.fit = fit }

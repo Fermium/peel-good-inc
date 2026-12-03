@@ -89,4 +89,21 @@ struct DestinationTests {
             #expect(dest.pointee.options == before && dest.pointee.num_options == 3)
         }
     }
+
+    /// Issue #31: libcups returns the Bonjour printer in place of a saved queue with the same name.
+    @Test func aSavedQueueWinsOverItsBonjourTwin() throws {
+        try withDestination(options: [utf8("device-uri", "ipp://Office._ipp._tcp.local./"), utf8("printer-make-and-model", "Acme 4")]) { twin in
+            try withDestination(options: [utf8("device-uri", "ipp://192.0.2.10/ipp/print"), utf8("printer-state", "3"),
+                                          utf8("printer-uri-supported", "ipp://localhost/printers/Office")]) { queue in
+                queue.pointee.is_default = 0
+                #expect(Printers.preferringSaved([twin], saved: [queue]) == [queue])
+                #expect(queue.pointee.is_default == 1, "the system default stays the default")
+                #expect(Printers.preferringSaved([queue], saved: [queue]) == [queue])
+                #expect(Printers.preferringSaved([twin], saved: []) == [twin], "never added")
+            }
+            try withDestination(Array("Other".utf8), options: [utf8("printer-uri-supported", "ipp://localhost/printers/Other")]) { other in
+                #expect(Printers.preferringSaved([twin], saved: [other]) == [twin])
+            }
+        }
+    }
 }

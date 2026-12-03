@@ -44,10 +44,10 @@ final class RuleEngine: ObservableObject {
     func match(_ context: RuleContext) -> Rule { book.match(context) }
 
     /// Picks printer and options for a file: see `RuleBook.decide`.
-    func decide(_ context: RuleContext, printers: [PrinterInfo], current: PrinterInfo?,
+    func decide(_ context: RuleContext, resolver: PrinterResolver,
                 defaults: (PrinterInfo) -> LabelOptions, forcedPrinter: PrinterInfo? = nil,
-                unattended: RuleAction = .ask) -> RuleDecision? {
-        book.decide(context, printers: printers, current: current, defaults: defaults, forcedPrinter: forcedPrinter, unattended: unattended)
+                sizeGiven: Bool = false, unattended: RuleAction = .ask) throws -> RuleDecision? {
+        try book.decide(context, resolver: resolver, defaults: defaults, forcedPrinter: forcedPrinter, sizeGiven: sizeGiven, unattended: unattended)
     }
 
     // MARK: Editing

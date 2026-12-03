@@ -264,8 +264,7 @@ struct InkCompareView: View {
             for mode in InkMode.allCases {
                 var o = base
                 o.ink = mode
-                let label = LabelComposer.compose(page, o)
-                if let cg = label.bitmap.cgImage() {
+                if let label = try? LabelComposer.compose(page, o), let cg = label.bitmap.cgImage() {
                     out.append(Result(mode: mode, resolved: label.ink, image: NSImage(cgImage: cg, size: o.size.points)))
                 }
             }

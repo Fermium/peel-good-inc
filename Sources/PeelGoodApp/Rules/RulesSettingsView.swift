@@ -35,8 +35,8 @@ struct RulesSettingsView: View {
         var id: Rule.ID { rule.id }
     }
 
-    private var current: PrinterInfo? {
-        store?.printer ?? Printers.defaultLabelPrinter(in: printers) ?? printers.first
+    private var resolver: PrinterResolver {
+        previewPrinters == nil ? store?.resolver ?? PrinterResolver(printers: printers) : PrinterResolver(printers: printers)
     }
 
     var body: some View {
@@ -60,13 +60,13 @@ struct RulesSettingsView: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor)))
             }
 
-            TestFileBox(result: $test, engine: engine, printers: printers, current: current, decide: decide)
+            TestFileBox(result: $test, engine: engine, decide: decide)
         }
         .padding(20)
         .frame(width: 680, height: 760)
         .onAppear(perform: loadPrinters)
         .sheet(item: $editing) { request in
-            RuleEditorView(rule: request.rule, printers: printers, current: current,
+            RuleEditorView(rule: request.rule, printers: printers, current: resolver.defaultPrinter,
                            defaults: { [store] p in store?.options(for: p) ?? LabelOptions() },
                            settings: (providedStore ?? store)?.settings) { rule in
                 if request.isNew { engine.add(rule); selection = [rule.id] } else { engine.update(rule) }
@@ -156,8 +156,8 @@ struct RulesSettingsView: View {
         printers = s.eligiblePrinters
     }
 
-    private func decide(_ ctx: RuleContext) -> RuleDecision? {
-        engine.decide(ctx, printers: printers, current: current, defaults: { p in store?.options(for: p) ?? LabelOptions() },
+    private func decide(_ ctx: RuleContext) throws -> RuleDecision? {
+        try engine.decide(ctx, resolver: resolver, defaults: { p in store?.options(for: p) ?? LabelOptions() },
                       unattended: store?.newFilesAction ?? .ask)
     }
 
@@ -259,9 +259,7 @@ struct TestResult {
 private struct TestFileBox: View {
     @Binding var result: TestResult?
     @ObservedObject var engine: RuleEngine
-    let printers: [PrinterInfo]
-    let current: PrinterInfo?
-    let decide: (RuleContext) -> RuleDecision?
+    let decide: (RuleContext) throws -> RuleDecision?
 
     @State private var trigger: RuleTrigger = .drop
     @State private var targeted = false
@@ -318,7 +316,7 @@ private struct TestFileBox: View {
     @ViewBuilder private var details: some View {
         if inspecting {
             HStack { ProgressView().controlSize(.small); Text("Reading file…").foregroundStyle(.secondary) }
-        } else if let result, let d = decide(result.context) {
+        } else if let result, let d = try? decide(result.context) {
             Text(result.url.lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
             Group {
                 if d.isFallback {
@@ -334,12 +332,18 @@ private struct TestFileBox: View {
             ForEach(d.notes, id: \.self) { Text($0).font(.caption).foregroundStyle(.orange) }
             Text(RuleSummary.facts(result.context)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 .help(RuleSummary.facts(result.context))
-        } else if result != nil {
-            Text("No printer is connected").foregroundStyle(.secondary)
+        } else if let result {
+            Text(problem(result.context)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
             Text("Drop a file to see which rule it matches\nNothing prints")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Why the file wouldn't print.
+    private func problem(_ context: RuleContext) -> String {
+        do { _ = try decide(context) } catch { return "\(error)" }
+        return "No printer is connected"
     }
 
     private func choose() {

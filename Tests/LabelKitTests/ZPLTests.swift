@@ -168,7 +168,7 @@ func formatsRoundTripEveryDot(_ compression: ZPL.Compression) {
     o.dpi = 8 * 25.4
     for size in [LabelSize.fourBySix, LabelSize(width: 2.25, height: 1.25)] {
         o.size = size
-        let label = LabelComposer.compose(letterPage(), o)
+        let label = try LabelComposer.compose(letterPage(), o)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("zpl-\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: url) }
         try LabelWriter.writePDF([label], size: o.size, to: url)
