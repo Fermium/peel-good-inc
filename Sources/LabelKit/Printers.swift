@@ -1,5 +1,6 @@
 import CCups
 import Foundation
+import os
 
 public struct PrinterInfo: Sendable {
     public enum State: String, Sendable { case idle, printing, stopped, unknown }
@@ -118,7 +119,7 @@ public enum Printers {
         guard let dests, count > 0 else { return [] }
         defer { cupsFreeDests(count, dests) }
 
-        return (0..<Int(count)).map { info(for: dests + $0) }.filter { $0.name != virtualQueue }
+        return (0..<Int(count)).compactMap { info(for: dests + $0) }.filter { $0.name != virtualQueue }
     }
 
     /// The default printer if it's a label printer, else the first label printer.
@@ -127,12 +128,42 @@ public enum Printers {
         return labels.first(where: \.isDefault) ?? labels.first
     }
 
-    private static func info(for dest: UnsafeMutablePointer<cups_dest_t>) -> PrinterInfo {
-        let d = dest.pointee
-        func option(_ key: String) -> String? {
-            cupsGetOption(key, d.num_options, d.options).map { String(cString: $0) }
+    private static let log = Logger(subsystem: "com.fermium.peelgood", category: "printers")
+
+    /// A destination's options, copied out of libcups' memory. `cupsGetOption` crashes on a null name,
+    /// so this reads the array itself. Invalid UTF-8 is repaired. `damaged` means libcups mustn't search
+    /// the array either: it has a null name, or a count and no array.
+    static func options(of dest: cups_dest_t) -> (values: [String: String], damaged: Bool) {
+        guard dest.num_options > 0 else { return ([:], dest.num_options < 0) }
+        guard let options = dest.options else { return ([:], true) }
+        var values: [String: String] = [:]
+        var damaged = false
+        for option in UnsafeBufferPointer(start: options, count: Int(dest.num_options)) {
+            guard let name = option.name else { damaged = true; continue }
+            guard let value = option.value else { continue }
+            values[String(cString: name).lowercased()] = String(cString: value)
         }
-        let state: PrinterInfo.State = switch option("printer-state") {
+        return (values, damaged)
+    }
+
+    /// Nil for a destination without a name: nothing can print to it.
+    ///
+    /// Everything is read from `dest` before `cupsCopyDestInfo`, which can add an option to it and so
+    /// move the options array: a copy of the struct made earlier then points at freed memory (issue #29).
+    static func info(for dest: UnsafeMutablePointer<cups_dest_t>) -> PrinterInfo? {
+        guard let rawName = dest.pointee.name else {
+            log.error("skipped a printer without a name")
+            return nil
+        }
+        let name = String(cString: rawName)
+        let isDefault = dest.pointee.is_default != 0
+        let (options, damaged) = options(of: dest.pointee)
+        if damaged { log.error("\(name, privacy: .public) has damaged options, so its sizes weren't read") }
+        // Without this option the printer was only seen on the network, not added to this Mac. Asking for its
+        // sizes would make CUPS add a temporary queue and wait for the printer, at launch, on the main thread.
+        let isAdded = options["printer-uri-supported"] != nil
+
+        let state: PrinterInfo.State = switch options["printer-state"] {
         case "3": .idle
         case "4": .printing
         case "5": .stopped
@@ -143,10 +174,10 @@ public enum Printers {
         var customMin: LabelSize?
         var customMax: LabelSize?
 
-        if let dinfo = cupsCopyDestInfo(nil, dest) {
+        if isAdded, !damaged, let dinfo = cupsCopyDestInfo(nil, dest) {
             defer { cupsFreeDestInfo(dinfo) }
             let mediaCount = cupsGetDestMediaCount(nil, dest, dinfo, 0)
-            for i in 0..<mediaCount {
+            for i in 0..<max(0, mediaCount) {
                 var size = cups_size_t()
                 guard cupsGetDestMediaByIndex(nil, dest, dinfo, i, 0, &size) != 0 else { continue }
                 let name = withUnsafeBytes(of: size.media) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
@@ -154,7 +185,7 @@ public enum Printers {
                 if !presets.contains(where: { $0.matches(label) }) { presets.append(label) }
             }
             if let attr = cupsFindDestSupported(nil, dest, dinfo, "media") {
-                for i in 0..<ippGetCount(attr) {
+                for i in 0..<max(0, ippGetCount(attr)) {
                     guard let raw = ippGetString(attr, i, nil) else { continue }
                     let keyword = String(cString: raw)
                     if keyword.hasPrefix("custom_min_") {
@@ -167,9 +198,9 @@ public enum Printers {
         }
 
         return PrinterInfo(
-            name: String(cString: d.name),
-            makeAndModel: option("printer-make-and-model") ?? "",
-            isDefault: d.is_default != 0,
+            name: name,
+            makeAndModel: options["printer-make-and-model"] ?? "",
+            isDefault: isDefault,
             state: state,
             presets: presets,
             customMin: customMin,

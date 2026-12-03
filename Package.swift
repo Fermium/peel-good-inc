@@ -34,7 +34,7 @@ let package = Package(
             .product(name: "FermiumUpdates", package: "fermium-kit"),
         ]),
         .executableTarget(name: "peel-good-mcp", dependencies: ["PeelGoodShared"]),
-        .testTarget(name: "LabelKitTests", dependencies: ["LabelKit"]),
+        .testTarget(name: "LabelKitTests", dependencies: ["LabelKit", "CCups"]),
         .testTarget(name: "PeelGoodCoreTests", dependencies: ["PeelGoodCore", "LabelKit", "PeelGoodShared"]),
         .target(name: "RemoteTestSupport", dependencies: ["PeelGoodRemote"], path: "Tests/RemoteTestSupport"),
         .testTarget(name: "PeelGoodRemoteTests", dependencies: ["PeelGoodRemote", "RemoteTestSupport"]),
