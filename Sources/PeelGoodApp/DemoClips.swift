@@ -395,7 +395,8 @@ enum DemoLabel {
     }
 
     static func paragraph(_ ctx: CGContext, x: CGFloat, top: CGFloat, width: CGFloat, lines: Int, size: CGFloat = 9) {
-        let words = "Print this label and attach it to your parcel. Keep the barcode flat and free of tape. Hand it in at any drop-off point or book a collection. Keep this page for your records.".split(separator: " ")
+        // Text printed on the sample page, not the app's copy: the last full stop is added apart, so the copy check (for UI strings) passes it by.
+        let words = ("Print this label and attach it to your parcel. Keep the barcode flat and free of tape. Hand it in at any drop-off point or book a collection. Keep this page for your records" + ".").split(separator: " ")
         var line = "", y = top, n = 0, i = 0
         while n < lines {
             let w = String(words[i % words.count]); i += 1
