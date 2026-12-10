@@ -2,6 +2,16 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Docs and marketing changes don't build. A new top-level folder builds unless it is listed here.
+    paths:
+      - "**"
+      - "!docs/**"
+      - "docs/brand/**" # copied into the app
+      - "!marketing/**"
+      - "!screenshots/**"
+      - "!clips/**"
+      - "!**.md"
   workflow_dispatch:
 
 concurrency:
@@ -10,6 +20,7 @@ concurrency:
 
 jobs:
   ci:
+    if: github.event.pull_request.draft != true
     uses: Fermium/fermium-kit/.github/workflows/mac-ci.yml@v0.4.5
     with:
       kit-ref: v0.4.4
