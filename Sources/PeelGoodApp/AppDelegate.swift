@@ -92,8 +92,11 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
         printOnDefault(urls.filter(Intake.isSupported), trigger: .openWith)
     }
 
-    private lazy var menuBarIcon: NSImage? = {
-        guard let art = Bundle.main.url(forResource: "icon", withExtension: "svg").flatMap(NSImage.init(contentsOf:)) else {
+    private lazy var menuBarIcon: NSImage? = Self.menuBarIcon(from: Bundle.main.url(forResource: "icon", withExtension: "svg").flatMap(NSImage.init(contentsOf:)))
+
+    /// The menu bar icon: the brand art as a template image, 18 pt tall (the demo clips draw it too).
+    static func menuBarIcon(from art: NSImage?) -> NSImage? {
+        guard let art else {
             let symbol = NSImage(systemSymbolName: "printer", accessibilityDescription: "Peel Good Inc.")
             symbol?.isTemplate = true
             return symbol
@@ -129,7 +132,7 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
         icon.isTemplate = true
         icon.accessibilityDescription = "Peel Good Inc."
         return icon
-    }()
+    }
 
     private func setIcon(filled: Bool) {
         statusItem.button?.image = menuBarIcon
