@@ -201,6 +201,12 @@ swift test
 open "build/Peel Good Inc.app"
 ```
 
+Demo video clips (2560 × 1600, 60 fps H.264) are rendered offscreen from the app's own views with a made-up sample label: no screen capture, nothing shown, nothing printed. `DEMO_CLOSEUP=1` adds a close-up of each clip.
+
+```bash
+DEMO_CLOSEUP=1 scripts/render-demo.sh clips
+```
+
 ## License
 
 MIT © 2026 Fermium Ltd. The name is a nod to Gorillaz.
