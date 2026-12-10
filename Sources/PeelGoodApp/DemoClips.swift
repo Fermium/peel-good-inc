@@ -313,7 +313,7 @@ struct Clip {
 
     /// A label lands in a watched folder; the rule in Settings sends it to the label printer with no one at the Mac.
     static var rule: Clip {
-        Clip(name: "rule-auto-print", kind: .rule, duration: 10, poster: 4.2) { t in
+        Clip(name: "rule-auto-print", kind: .rule, duration: 10, poster: 3.3) { t in
             var f = DemoFrame()
             let arrives = 1.6, openAt = arrives + 0.45
             let sent = openAt + 0.25 + 1.5 + 0.35, closeAt = sent + 1.4
@@ -877,7 +877,8 @@ final class Stage {
     private func drawStates(_ images: [String: CGImage], current: String?, from: String?, mix: Double, at rect: CGRect, in ctx: CGContext, alpha: CGFloat = 1) {
         guard let current else { return }
         if let from, from != current, mix < 0.999 {
-            draw(images[from], at: rect, in: ctx, alpha: alpha * CGFloat(1 - mix))
+            // The new state over the old one, which stays opaque underneath so the window never thins out mid-fade.
+            draw(images[from], at: rect, in: ctx, alpha: alpha)
             draw(images[current], at: rect, in: ctx, alpha: alpha * CGFloat(mix))
         } else {
             draw(images[current], at: rect, in: ctx, alpha: alpha)
