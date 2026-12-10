@@ -32,11 +32,11 @@ The typeface is the system font (SF Pro), so render on a Mac to get the same loo
 ## 4K
 
 ```sh
-npm run render -- --resolution 4k --output renders/video-4k.mp4
+./render-4k.sh renders/video-4k.mp4
 ./add-music.sh renders/video-4k.mp4 renders/video-4k-music.mp4
 ```
 
-This draws the text and graphics at 3840x2160 but scales up the three screen recordings in `assets/`. The approved 4K files used larger recordings (2240x1260, 1600x1600 and 2336x1460) that are not in this repo, so a 4K render from here is softer in those scenes. The 4K command has not been test run.
+`assets-4k/` holds larger versions of the three screen recordings (2240x1260, 1600x1600 and 2336x1460). `render-4k.sh` renders a temporary copy of the project with them in place of the ones in `assets/`, at 3840x2160. The HD render keeps using `assets/`. If you change `index.html`, both renders pick it up.
 
 ## Music
 
