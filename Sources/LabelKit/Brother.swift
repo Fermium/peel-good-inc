@@ -18,8 +18,9 @@ public enum Brother {
 
     // MARK: Models
 
-    /// One printer model. Others from the same manual (PT-E550W 0x2060, PT-P710BT 0x20af without half cut or
-    /// `ESC i A`) are one more row each once someone can print on one.
+    /// One printer model. Each row cites the sources it was taken from; a model nobody has printed on with Peel
+    /// Good is `tested: false`, and the app says so. Only models whose tables and commands at least two
+    /// independent sources agree on are listed (docs/research/brother-pt-p750w/MODELS.md).
     public struct Model: Sendable, Equatable {
         /// "PT-P750W".
         public var name: String
@@ -36,17 +37,45 @@ public enum Brother {
         public var headPins = 128
         public var dpi: Double = 180
         public var tapes: [Tape] = Tape.tze
+        /// Wi-Fi or Ethernet, so it can be added by address.
+        public var network = true
+        /// Someone printed on one with Peel Good.
+        public var tested = false
 
+        /// Blank tape at each end of a label (`ESC i d`): 2 mm, in this model's dots.
+        public var marginDots: Int { Int((Brother.feedInches * dpi).rounded()) }
+
+        // PT-E550W, P750W and P710BT: Brother's Raster Command Reference PT-E550W/P750W/P710BT 1.02.
         public static let ptP750W = Model(name: "PT-P750W", usbProduct: 0x2062, editorLiteProduct: 0x2065, statusCode: 0x68,
-                                          halfCut: true, pageNumberCuts: true)
+                                          halfCut: true, pageNumberCuts: true, tested: true)
+        /// Also ptouch (PTE550W), labelprinterkit (E550W) and ptouch-print, ptouch-rs (product ID).
+        public static let ptE550W = Model(name: "PT-E550W", usbProduct: 0x2060, statusCode: 0x66, halfCut: true, pageNumberCuts: true)
+        /// No half cut and no `ESC i A` (manual 3 and 4). Status code 76h as read by PTouchKit on a P710BT, which
+        /// with brother_pt prints on one; USB only here (its other link is Bluetooth).
+        public static let ptP710BT = Model(name: "PT-P710BT", usbProduct: 0x20AF, statusCode: 0x76, halfCut: false, pageNumberCuts: false,
+                                           network: false)
 
-        public static let all: [Model] = [.ptP750W]
+        // PT-P900 series: Brother's Raster Command Reference PT-P900/P900W/P950NW/P910BT 1.02, 560 pins at 360 dpi,
+        // tape up to 36 mm. Also ptouch (PTP900Series), whose tables match the manual's.
+        public static let ptP900 = Model(name: "PT-P900", usbProduct: 0x2083, statusCode: 0x71, halfCut: true, pageNumberCuts: true,
+                                         headPins: 560, dpi: 360, tapes: Tape.tze36, network: false)
+        /// The manual gives its status code as "o" (69h), which disagree; the model is found by its name instead.
+        public static let ptP900W = Model(name: "PT-P900W", usbProduct: 0x2085, statusCode: 0x6F, halfCut: true, pageNumberCuts: true,
+                                          headPins: 560, dpi: 360, tapes: Tape.tze36)
+        public static let ptP950NW = Model(name: "PT-P950NW", usbProduct: 0x2086, statusCode: 0x70, halfCut: true, pageNumberCuts: true,
+                                           headPins: 560, dpi: 360, tapes: Tape.tze36)
+        public static let ptP910BT = Model(name: "PT-P910BT", usbProduct: 0x20C7, statusCode: 0x78, halfCut: true, pageNumberCuts: true,
+                                           headPins: 560, dpi: 360, tapes: Tape.tze36, network: false)
+
+        public static let all: [Model] = [.ptP750W, .ptE550W, .ptP710BT, .ptP900, .ptP900W, .ptP950NW, .ptP910BT]
 
         public static func usb(product: Int) -> Model? { all.first { $0.usbProduct == product } }
         public static func editorLite(product: Int) -> Model? { all.first { $0.editorLiteProduct == product } }
         public static func status(code: UInt8) -> Model? { all.first { $0.statusCode == code } }
+        /// The model named in `name` ("Brother PT-P900W"): the longest name that fits, so PT-P900W isn't PT-P900.
         public static func named(_ name: String) -> Model? {
-            all.first { $0.name.caseInsensitiveCompare(name) == .orderedSame || name.localizedCaseInsensitiveContains($0.name) }
+            all.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame || name.localizedCaseInsensitiveContains($0.name) }
+                .max { $0.name.count < $1.name.count }
         }
 
         public func tape(widthMM: Double) -> Tape? { tapes.first { abs($0.widthMM - widthMM) < 0.6 } }
@@ -78,14 +107,26 @@ public enum Brother {
             Tape(widthMM: 24, statusWidth: 24, leftPins: 0, printPins: 128),
         ]
 
+        /// The PT-P900 series' 560-pin head at 360 dpi (its manual, 2.3.5).
+        public static let tze36: [Tape] = [
+            Tape(widthMM: 3.5, statusWidth: 4, leftPins: 248, printPins: 48),
+            Tape(widthMM: 6, statusWidth: 6, leftPins: 240, printPins: 64),
+            Tape(widthMM: 9, statusWidth: 9, leftPins: 219, printPins: 106),
+            Tape(widthMM: 12, statusWidth: 12, leftPins: 197, printPins: 150),
+            Tape(widthMM: 18, statusWidth: 18, leftPins: 155, printPins: 234),
+            Tape(widthMM: 24, statusWidth: 24, leftPins: 112, printPins: 320),
+            Tape(widthMM: 36, statusWidth: 36, leftPins: 45, printPins: 454),
+        ]
+
         /// "24 mm", "3.5 mm".
         public var name: String { "\(LabelSize.format(widthMM)) mm" }
     }
 
     // MARK: Lengths
 
-    /// Blank tape fed before and after each label's dots (`ESC i d`): 2 mm, the least the printer takes.
-    public static let marginDots = 14
+    /// Blank tape fed before and after each label's dots (`ESC i d`): 14 dots at 180 dpi, about 2 mm, the least
+    /// the 180 dpi models take (the PT-P900 series takes 1 mm; it gets 2 mm too, as ptouch sends).
+    public static let feedInches = 14.0 / 180
     /// The tape the printer feeds out at least (manual 2.3.4), and the longest label it prints.
     public static let lengthMM: ClosedRange<Double> = 25...1000
     /// Lengths offered in menus; any other in `lengthMM` works too.
@@ -244,7 +285,7 @@ public enum Brother {
             var advanced: UInt8 = cut == .chain ? 0 : 0x08
             if cut == .half { advanced |= 0x04 }
             out += [0x1B, 0x69, 0x4B, advanced]
-            out += [0x1B, 0x69, 0x64, UInt8(marginDots & 0xFF), UInt8(marginDots >> 8)]
+            out += [0x1B, 0x69, 0x64, UInt8(model.marginDots & 0xFF), UInt8(model.marginDots >> 8)]
             out += [0x4D, 0x02]
             let offset = (page.width - tape.printPins) / 2
             for y in 0..<lines {

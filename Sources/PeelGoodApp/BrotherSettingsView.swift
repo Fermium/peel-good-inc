@@ -20,7 +20,7 @@ struct AddBrotherSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add Brother Printer").font(.headline)
-            Text("Prints to the Brother PT-P750W on USB and on your network directly, no driver needed")
+            Text("Prints to Brother P-touch tape printers on USB and on your network directly, no driver needed")
                 .font(.callout).foregroundStyle(.secondary)
             GroupBox {
                 VStack(alignment: .leading, spacing: 6) {
@@ -38,14 +38,14 @@ struct AddBrotherSheet: View {
                         } icon: { Image(systemName: "exclamationmark.triangle") }
                     }
                     ForEach(onUSB, id: \.serial) { p in
-                        row(title: p.displayName, detail: ["USB", p.tapeText.map { "\($0) tape" }].compactMap { $0 }.joined(separator: ", "),
+                        row(title: p.displayName, detail: ["USB", p.tapeText.map { "\($0) tape" }, untested(p.modelInfo)].compactMap { $0 }.joined(separator: ", "),
                             known: store.settings.brotherPrinters.contains { $0.usbSerial == p.usbSerial }) {
                             done(store.addBrother(p))
                         }
                     }
                     ForEach(found, id: \.found.host) { f in
                         row(title: f.profile?.displayName ?? f.found.name,
-                            detail: [f.found.host, f.profile?.tapeText.map { "\($0) tape" }].compactMap { $0 }.joined(separator: ", "),
+                            detail: [f.found.host, f.profile?.tapeText.map { "\($0) tape" }, untested(f.profile?.modelInfo)].compactMap { $0 }.joined(separator: ", "),
                             known: f.isKnown) { add(f.found.host) }
                     }
                 }
@@ -68,6 +68,10 @@ struct AddBrotherSheet: View {
         .padding(20)
         .frame(width: 460)
         .task { await scan() }
+    }
+
+    private func untested(_ model: Brother.Model?) -> String? {
+        model.map { $0.tested ? nil : "not tested yet" } ?? nil
     }
 
     private func row(title: String, detail: String, known: Bool, add: @escaping () -> Void) -> some View {
@@ -138,6 +142,10 @@ struct BrotherSection: View {
                         Text("Network").tag(Brother.Connection.network)
                     }
                 }
+            }
+            if let model = profile?.modelInfo, !model.tested {
+                Text("Not yet tested on a \(model.name)\nIt follows Brother's documentation, so tell us how the first label comes out")
+                    .font(.callout).foregroundStyle(.secondary)
             }
             LabeledContent("Tape", value: printer.tapeText ?? printer.tape.map { "\($0.name)" } ?? "Unknown until the printer answers")
             LabeledContent("Status", value: printer.statusText)
