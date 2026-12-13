@@ -66,7 +66,7 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
     }
 
     @Test func findsBlocksBackToBack() {
-        let two = [0x00, 0x00] + Self.p750wStatus + Self.p750wStatus
+        let two: [UInt8] = [0x00, 0x00] + Self.p750wStatus + Self.p750wStatus
         #expect(Brother.Status.all(in: two).count == 2)
     }
 
@@ -111,7 +111,9 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
             if h >= 0 { line += packed[(i + 1)...(i + 1 + Int(h))]; i += Int(h) + 2 } else { line += Array(repeating: packed[i + 1], count: 1 - Int(h)); i += 2 }
         }
         #expect(line.count == 16)
-        let pin = line.enumerated().flatMap { b in (0..<8).filter { b.element & (0x80 >> $0) != 0 }.map { b.offset * 8 + $0 } }
+        let pin: [Int] = line.enumerated().flatMap { (b: (offset: Int, element: UInt8)) -> [Int] in
+            (0..<8).filter { (bit: Int) -> Bool in b.element & (UInt8(0x80) >> UInt8(bit)) != 0 }.map { b.offset * 8 + $0 }
+        }
         #expect(pin == [64])
     }
 
@@ -302,7 +304,7 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(first <= 20 && last >= rows.count - 21, "ink runs from line \(first) to \(last) of \(rows.count)")
         // Across the tape the bars sit on the printable pins, centred: the length limits the scale, so a little
         // room is left on each side, the same on both.
-        let pins = rows.flatMap { r in (0..<128).filter { r[$0 / 8] & (0x80 >> UInt8($0 % 8)) != 0 } }
+        let pins: [Int] = rows.flatMap { (r: [UInt8]) -> [Int] in (0..<128).filter { (pin: Int) -> Bool in r[pin / 8] & (UInt8(0x80) >> UInt8(pin % 8)) != 0 } }
         let low = try #require(pins.min()), high = try #require(pins.max())
         #expect(abs(low - (127 - high)) <= 1, "pins \(low) to \(high)")
         #expect(low <= 12, "pins \(low) to \(high)")
@@ -321,7 +323,7 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         // The border 1 mm in: about 7 dots from each end and each side.
         let first = try #require(rows.firstIndex(where: inked)), last = try #require(rows.lastIndex(where: inked))
         #expect((5...9).contains(first) && (5...9).contains(rows.count - 1 - last), "border at lines \(first) and \(last) of \(rows.count)")
-        let pins = rows.flatMap { r in (0..<128).filter { r[$0 / 8] & (0x80 >> UInt8($0 % 8)) != 0 } }
+        let pins: [Int] = rows.flatMap { (r: [UInt8]) -> [Int] in (0..<128).filter { (pin: Int) -> Bool in r[pin / 8] & (UInt8(0x80) >> UInt8(pin % 8)) != 0 } }
         #expect((5...9).contains(pins.min() ?? 0) && (118...122).contains(pins.max() ?? 0), "border at pins \(pins.min() ?? -1) and \(pins.max() ?? -1)")
     }
 }
