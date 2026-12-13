@@ -30,7 +30,7 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
 
 @Suite struct BrotherGoldenTests {
     /// ptouch's jobs, and PTouchKit's for the PT-P710BT (ptouch sends it ESC i A, which its manual says it lacks).
-    static let all = BrotherGolden.cases + BrotherGolden.ptouchKitCases
+    static let all = BrotherGolden.cases + BrotherGolden.ptouchKitCases + BrotherGolden.labelprinterkitCases
 
     @Test(arguments: Self.all.map(\.name))
     func matchesTheOracleByteForByte(_ name: String) throws {
@@ -349,6 +349,10 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(Brother.Model.usb(product: 0x20AF)?.name == "PT-P710BT")
         #expect(Brother.Model.usb(product: 0x2085)?.name == "PT-P900W")
         #expect(Brother.Model.usb(product: 0x20C7)?.name == "PT-P910BT")
+        #expect(Brother.Model.usb(product: 0x2061)?.dialect == .labelprinterkit)
+        #expect(Brother.Model.editorLite(product: 0x2064)?.name == "PT-P700")
+        #expect(Brother.Model.usb(product: 0x205E)?.halfCut == false)
+        #expect(Brother.Model.usb(product: 0x205F)?.name == "PT-E500")
         // The longest name wins: PT-P900W isn't PT-P900.
         #expect(Brother.Model.named("Brother PT-P900W")?.name == "PT-P900W")
         #expect(Brother.Model.named("MFG:Brother;CMD:PJL;MDL:PT-P900;")?.name == "PT-P900")

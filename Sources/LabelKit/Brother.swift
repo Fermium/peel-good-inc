@@ -41,6 +41,8 @@ public enum Brother {
         public var network = true
         /// Someone printed on one with Peel Good.
         public var tested = false
+        /// How the job is framed.
+        public var dialect: Dialect = .raster
 
         /// Blank tape at each end of a label (`ESC i d`): 2 mm, in this model's dots.
         public var marginDots: Int { Int((Brother.feedInches * dpi).rounded()) }
@@ -67,7 +69,20 @@ public enum Brother {
         public static let ptP910BT = Model(name: "PT-P910BT", usbProduct: 0x20C7, statusCode: 0x78, halfCut: true, pageNumberCuts: true,
                                            headPins: 560, dpi: 360, tapes: Tape.tze36, network: false)
 
-        public static let all: [Model] = [.ptP750W, .ptE550W, .ptP710BT, .ptP900, .ptP900W, .ptP950NW, .ptP910BT]
+        // PT-P700, H500, E500: Brother's manual (Raster Command Reference PT-H500/P700/E500 1.11) lists `g` (67h) for
+        // raster lines and no half cut or `ESC i A`; labelprinterkit, which says it supports all three and is written
+        // for the P700, and ptouch-print (a P700 in its README, the H500 and E500 reported working by users) send
+        // `G` (47h). Peel Good follows labelprinterkit, byte for byte (`Dialect.labelprinterkit`).
+        public static let ptP700 = Model(name: "PT-P700", usbProduct: 0x2061, editorLiteProduct: 0x2064, statusCode: 0x67,
+                                         halfCut: true, pageNumberCuts: true, network: false, dialect: .labelprinterkit)
+        /// labelprinterkit: no half cut.
+        public static let ptH500 = Model(name: "PT-H500", usbProduct: 0x205E, statusCode: 0x64, halfCut: false, pageNumberCuts: true,
+                                         network: false, dialect: .labelprinterkit)
+        /// labelprinterkit: no half cut.
+        public static let ptE500 = Model(name: "PT-E500", usbProduct: 0x205F, statusCode: 0x65, halfCut: false, pageNumberCuts: true,
+                                         network: false, dialect: .labelprinterkit)
+
+        public static let all: [Model] = [.ptP750W, .ptE550W, .ptP710BT, .ptP900, .ptP900W, .ptP950NW, .ptP910BT, .ptP700, .ptH500, .ptE500]
 
         public static func usb(product: Int) -> Model? { all.first { $0.usbProduct == product } }
         public static func editorLite(product: Int) -> Model? { all.first { $0.editorLiteProduct == product } }
@@ -120,6 +135,16 @@ public enum Brother {
 
         /// "24 mm", "3.5 mm".
         public var name: String { "\(LabelSize.format(widthMM)) mm" }
+    }
+
+    /// How a model's jobs are framed, each as a working implementation sends them.
+    public enum Dialect: Sendable, Equatable {
+        /// Brother's raster manual for the PT-E550W/P750W/P710BT and PT-P900 series, as ptouch sends it.
+        case raster
+        /// As labelprinterkit sends it to the PT-P700, H500 and E500: 100 invalidate bytes, the media type and no
+        /// line count in a nine-parameter `ESC i z` (sent twice on the first page when cutting), `ESC i A` after the margin, every line
+        /// as `G`, and a `Z` line closing each page.
+        case labelprinterkit
     }
 
     // MARK: Lengths
@@ -268,10 +293,11 @@ public enum Brother {
     /// `leftPins + printPins - 1 - x`, which prints the bitmap unmirrored when the tape is read with its first
     /// printed end on the left and the bitmap's top row at that end.
     public static func job(_ labels: [GrayBitmap], tape: Tape, model: Model = .ptP750W, cut: Cut = .default, copies: Int = 1) -> Data {
-        var out = Data(repeating: 0, count: 200)
-        out += [0x1B, 0x40]
         let pages = (0..<max(1, copies)).flatMap { _ in labels }
         let cut: Cut = cut == .half && !model.halfCut ? .full : cut
+        if model.dialect == .labelprinterkit { return labelprinterkitJob(pages, tape: tape, model: model, cut: cut) }
+        var out = Data(repeating: 0, count: 200)
+        out += [0x1B, 0x40]
         let bytesPerLine = model.headPins / 8
         for (i, page) in pages.enumerated() {
             let lines = page.height
@@ -287,15 +313,8 @@ public enum Brother {
             out += [0x1B, 0x69, 0x4B, advanced]
             out += [0x1B, 0x69, 0x64, UInt8(model.marginDots & 0xFF), UInt8(model.marginDots >> 8)]
             out += [0x4D, 0x02]
-            let offset = (page.width - tape.printPins) / 2
             for y in 0..<lines {
-                var line = [UInt8](repeating: 0, count: bytesPerLine)
-                for j in 0..<tape.printPins {
-                    let x = tape.printPins - 1 - j + offset
-                    guard x >= 0, x < page.width, page[x, y] < 128 else { continue }
-                    let pin = tape.leftPins + j
-                    line[pin / 8] |= 0x80 >> UInt8(pin % 8)
-                }
+                let line = rasterLine(page, y, tape: tape, bytes: bytesPerLine)
                 if line.allSatisfy({ $0 == 0 }) {
                     out.append(0x5A)
                 } else {
@@ -307,6 +326,51 @@ public enum Brother {
             }
             out.append(i == pages.count - 1 ? 0x1A : 0x0C)
         }
+        return out
+    }
+
+    /// Row `y` of `page` as the head's pins: column `x` lands on pin `leftPins + printPins - 1 - x`, centred.
+    static func rasterLine(_ page: GrayBitmap, _ y: Int, tape: Tape, bytes: Int) -> [UInt8] {
+        var line = [UInt8](repeating: 0, count: bytes)
+        let offset = (page.width - tape.printPins) / 2
+        for j in 0..<tape.printPins {
+            let x = tape.printPins - 1 - j + offset
+            guard x >= 0, x < page.width, page[x, y] < 128 else { continue }
+            let pin = tape.leftPins + j
+            line[pin / 8] |= 0x80 >> UInt8(pin % 8)
+        }
+        return line
+    }
+
+    /// `Dialect.labelprinterkit`. The pins are placed as in every other job, by Brother's table: labelprinterkit
+    /// itself puts 9 and 12 mm tape 6 and 2 dots off centre, so only those two widths differ from it.
+    static func labelprinterkitJob(_ pages: [GrayBitmap], tape: Tape, model: Model, cut: Cut) -> Data {
+        var out = Data(repeating: 0, count: 100)
+        out += [0x1B, 0x40]
+        let autoCut = true
+        // Nine parameters, one fewer than the manual's ten, exactly as labelprinterkit sends them.
+        let info: [UInt8] = [0x1B, 0x69, 0x7A, 0x86, 0x01, tape.statusWidth, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
+        var advanced: UInt8 = cut == .chain ? 0 : 0x08
+        if cut == .half { advanced |= 0x04 }
+        for (i, page) in pages.enumerated() {
+            out += [0x1B, 0x69, 0x61, 0x01]
+            out += info
+            if i == 0 && autoCut { out += info }
+            out += [0x1B, 0x69, 0x4D, autoCut ? 0x40 : 0x00]
+            out += [0x1B, 0x69, 0x4B, advanced]
+            out += [0x1B, 0x69, 0x64, UInt8(model.marginDots & 0xFF), UInt8(model.marginDots >> 8)]
+            if autoCut && model.pageNumberCuts { out += [0x1B, 0x69, 0x41, 0x01] }
+            out += [0x4D, 0x02]
+            for y in 0..<page.height {
+                let packed = packBits(rasterLine(page, y, tape: tape, bytes: model.headPins / 8))
+                out.append(0x47)
+                out += [UInt8(packed.count & 0xFF), UInt8(packed.count >> 8)]
+                out += packed
+            }
+            out.append(0x5A)
+            if i < pages.count - 1 { out.append(0x0C) }
+        }
+        out.append(0x1A)
         return out
     }
 
