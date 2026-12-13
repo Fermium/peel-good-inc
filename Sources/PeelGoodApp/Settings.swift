@@ -418,7 +418,7 @@ struct PrinterDetail: View {
                         HStack {
                             Spacer()
                             ZoomablePreview(image: preview, title: "\(printer.displayName), \(store.size(for: printer).display)")
-                                .frame(height: 120)
+                                .frame(width: PreviewFit.size(for: preview.size).width, height: PreviewFit.size(for: preview.size).height)
                             Spacer()
                         }
                     }
@@ -502,8 +502,14 @@ struct PrinterDetail: View {
         o.crop = .none
         let size = o.size
         let page = TestLabel.inkSample.page(size: size, title: printer.displayName)
+        // Tape reads along its length: show it that way, as it comes out of the printer.
+        let alongTape = printer.isTapePrinter
         Task.detached {
-            let image = (try? LabelComposer.compose(page, o))?.bitmap.cgImage().map { NSImage(cgImage: $0, size: size.points) }
+            let image = (try? LabelComposer.compose(page, o)).flatMap { label -> NSImage? in
+                let bitmap = alongTape ? label.bitmap.rotatedCounterClockwise() : label.bitmap
+                let points = alongTape ? CGSize(width: size.points.height, height: size.points.width) : size.points
+                return bitmap.cgImage().map { NSImage(cgImage: $0, size: points) }
+            }
             await MainActor.run { preview = image }
         }
     }
@@ -620,5 +626,19 @@ struct NumberField: View {
             Stepper("", value: $value, in: range, step: step).labelsHidden()
             Text(unit ?? "").foregroundStyle(.secondary).frame(minWidth: 28, alignment: .leading)
         }
+    }
+}
+
+/// How big a label preview shows in Settings: up to 140 pt high and 360 pt wide, and at least 200 pt wide when
+/// the label is wider than high, so a tape label isn't a thin strip. Images scale with nearest neighbour.
+enum PreviewFit {
+    static let maxHeight: CGFloat = 140, maxWidth: CGFloat = 360, minWidth: CGFloat = 200, tallestForMinWidth: CGFloat = 260
+
+    static func size(for image: CGSize) -> CGSize {
+        guard image.width > 0, image.height > 0 else { return CGSize(width: minWidth, height: maxHeight) }
+        var scale = min(maxWidth / image.width, maxHeight / image.height)
+        // Only a wide, low label (tape) is bumped up; a tall one already reads at full height.
+        if image.width > image.height, image.width * scale < minWidth { scale = min(minWidth / image.width, tallestForMinWidth / image.height, scale * 10) }
+        return CGSize(width: (image.width * scale).rounded(), height: (image.height * scale).rounded())
     }
 }

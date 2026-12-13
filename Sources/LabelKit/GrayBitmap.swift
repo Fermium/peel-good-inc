@@ -35,6 +35,16 @@ public struct GrayBitmap {
         return GrayBitmap(width: width, height: height, pixels: pixels)
     }
 
+    /// Turned a quarter counter-clockwise: the top row becomes the left column. A tape label's bitmap turned
+    /// this way reads as the tape does, its first printed end on the left.
+    public func rotatedCounterClockwise() -> GrayBitmap {
+        var out = GrayBitmap(width: height, height: width, pixels: [UInt8](repeating: 255, count: pixels.count))
+        for y in 0..<height {
+            for x in 0..<width { out[y, width - 1 - x] = self[x, y] }
+        }
+        return out
+    }
+
     /// An 8-bit image, for previews.
     public func cgImage() -> CGImage? {
         guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }

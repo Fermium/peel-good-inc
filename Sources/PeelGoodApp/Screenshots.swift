@@ -148,7 +148,8 @@ enum Screenshots {
                 let pane = window(NSHostingController(rootView: active(PrintersPane(store: store, testLabel: { _ in }))),
                                   style: [.titled], appearance: appearance)
                 pane.title = "Printers"
-                await settle(pane, 1.0)
+                // The preview composes in the background; a 4x6 label at 203 dpi takes a moment.
+                await settle(pane, 3.0)
                 save(windowImage(pane), file("settings-printers-zebra"))
                 pane.close()
                 store.printer = chosen

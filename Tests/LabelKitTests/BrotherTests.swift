@@ -327,3 +327,14 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect((5...9).contains(pins.min() ?? 0) && (118...122).contains(pins.max() ?? 0), "border at pins \(pins.min() ?? -1) and \(pins.max() ?? -1)")
     }
 }
+
+@Suite struct PreviewRotationTests {
+    @Test func turnsCounterClockwise() {
+        // 2 wide, 3 high: a, b / c, d / e, f.
+        let b = GrayBitmap(width: 2, height: 3, pixels: [1, 2, 3, 4, 5, 6])
+        let r = b.rotatedCounterClockwise()
+        #expect(r.width == 3 && r.height == 2)
+        // The right column becomes the top row, the top row the left column.
+        #expect(r.pixels == [2, 4, 6, 1, 3, 5])
+    }
+}
