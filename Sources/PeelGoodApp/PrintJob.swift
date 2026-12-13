@@ -14,7 +14,8 @@ final class PrintJob: ObservableObject {
         case failed(String)
     }
 
-    typealias Sender = @Sendable (_ file: URL, _ printer: PrinterInfo, _ size: LabelSize, _ copies: Int) throws -> String
+    /// `cut` is what a tape printer does between labels; other printers ignore it.
+    typealias Sender = @Sendable (_ file: URL, _ printer: PrinterInfo, _ size: LabelSize, _ copies: Int, _ cut: Brother.Cut) throws -> String
 
     @Published var phase: Phase = .composing
     @Published var labels: [ComposedLabel] = []
@@ -41,14 +42,15 @@ final class PrintJob: ObservableObject {
 
     /// A Zebra also gets its darkness and speed for Peel Good's labels, read at send time so a change
     /// made over MCP applies to the next job.
-    static let liveSender: Sender = { file, printer, size, copies in
+    static let liveSender: Sender = { file, printer, size, copies, cut in
         let tuning = AppSettings.userDefaults(.standard).zplTuning(printer.name)
         if printer.speaksZPL, let summary = tuning.summary { Log.info(.print, "\(printer.name): \(summary) for this job") }
-        return try LabelPrint.send(file: file, printer: printer, size: size, copies: copies, tuning: tuning)
+        if printer.isTapePrinter { Log.info(.print, "\(printer.name): \(cut.title.lowercased()) for this job") }
+        return try LabelPrint.send(file: file, printer: printer, size: size, copies: copies, tuning: tuning, cut: cut)
     }
 
     /// Logs instead of printing: `-dryRunPrinting` for the whole app, `-apiDryRun` for API and MCP jobs.
-    static let dryRunSender: Sender = { file, printer, size, copies in
+    static let dryRunSender: Sender = { file, printer, size, copies, _ in
         Log.notice(.print, "dry run: would send \(file.lastPathComponent) to \(printer.name) at \(size), \(copies) copies")
         return "dry-run"
     }
@@ -198,11 +200,11 @@ final class PrintJob: ObservableObject {
         phase = .printing
         guard outcome == nil else { return }
         let url = History.folder.appendingPathComponent(History.fileName(for: files.first))
-        let labels = labels, printer = printer, size = options.size, copies = copies, sender = sender
+        let labels = labels, printer = printer, size = options.size, copies = copies, sender = sender, cut = options.cut
         do {
             let id = try await Task.detached {
                 try LabelWriter.write(labels, size: size, forLabelPrinter: printer.isLabelPrinter, to: url)
-                let id = try sender(url, printer, size, copies)
+                let id = try sender(url, printer, size, copies, cut)
                 Log.notice(.print, "sent \(labels.count) label(s) to \(printer.name) (media \(size.cupsMedia)): \(id)")
                 return id
             }.value

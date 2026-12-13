@@ -77,6 +77,8 @@ public struct LabelOptions: Sendable {
     /// Fit codes to the dot grid: scale so the main code's module is whole dots, align it to the dots,
     /// keep quiet zones, prefer bars along the feed, and redraw 2D codes as whole-dot modules.
     public var snapCodes = true
+    /// What a tape printer does between labels and after the last. Composing ignores it.
+    public var cut: Brother.Cut = .default
 
     public init() {}
 }

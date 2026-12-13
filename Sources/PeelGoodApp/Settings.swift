@@ -143,7 +143,7 @@ struct GeneralPane: View {
                     Text("Adds “\(PDFServices.title)” to the PDF menu")
                 }
                 .disabled(PDFServices.app == nil)
-                Toggle("Look for Zebra printers when Peel Good starts",
+                Toggle("Look for Zebra and Brother printers when Peel Good starts",
                        isOn: Binding(get: { store.scanForZebras }, set: { store.scanForZebras = $0 }))
                 Toggle("Open at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
@@ -241,6 +241,7 @@ struct PrintersPane: View {
     let testLabel: (PrinterInfo) -> Void
     @State private var selection: String?
     @State private var addingZebra = false
+    @State private var addingBrother = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -260,6 +261,7 @@ struct PrintersPane: View {
                 HStack(spacing: 0) {
                     Menu {
                         Button("Add Zebra Printer…") { addingZebra = true }
+                        Button("Add Brother Printer…") { addingBrother = true }
                         Button("Add Printer in System Settings…") {
                             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension")!)
                         }
@@ -297,18 +299,24 @@ struct PrintersPane: View {
                 if let added { selection = added.name }
             }
         }
+        .sheet(isPresented: $addingBrother) {
+            AddBrotherSheet(store: store) { added in
+                addingBrother = false
+                if let added { selection = added.name }
+            }
+        }
     }
 
     private func removeSelected() {
         guard let name = selection, let p = store.printers.first(where: { $0.name == name }) else { return }
-        if p.speaksZPL {
+        if p.speaksZPL || p.isTapePrinter {
             let alert = NSAlert()
             alert.messageText = "Forget \(p.displayName)?"
             alert.informativeText = "Peel Good Inc. stops printing to it and forgets its settings here\nThe printer isn't changed"
             alert.addButton(withTitle: "Forget")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
-            store.forgetZebra(named: name)
+            if p.isTapePrinter { store.forgetBrother(named: name) } else { store.forgetZebra(named: name) }
             selection = store.printer?.name
             return
         }
@@ -439,6 +447,9 @@ struct PrinterDetail: View {
                     LabeledContent("Status", value: printer.statusText)
                 }
                 ZebraSettingsSection(printer: printer, links: printer.zebraLinks)
+            }
+            if printer.isTapePrinter {
+                BrotherSection(store: store, printer: printer)
             }
             Section(isExpanded: $showAdvanced) {
                 LabeledContent("Horizontal offset") { mmField(\.x) }

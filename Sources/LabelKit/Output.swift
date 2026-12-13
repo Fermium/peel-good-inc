@@ -109,13 +109,42 @@ public enum LabelPrint {
     /// Sends the job and returns lp's output (the job id), or a summary for a Zebra on the network
     /// once it has printed. `tuning` (darkness and speed) only reaches a Zebra; other printers print
     /// as their driver is set.
+    /// `cut` only reaches a tape printer: what happens between labels and after the last.
     @discardableResult
-    public static func send(file: URL, printer: PrinterInfo, size: LabelSize, copies: Int = 1, tuning: ZPL.Tuning = .init()) throws -> String {
+    public static func send(file: URL, printer: PrinterInfo, size: LabelSize, copies: Int = 1, tuning: ZPL.Tuning = .init(),
+                            cut: Brother.Cut = .default) throws -> String {
+        if printer.isTapePrinter { return try sendTape(file: file, printer: printer, size: size, copies: copies, cut: cut) }
         if printer.speaksZPL { return try send(zplJob(file: file, printer: printer, copies: copies, tuning: tuning), to: printer) }
         do {
             return try Command.run("/usr/bin/lp", lpArguments(file: file, printer: printer.name, size: size, copies: copies))
         } catch let e as Command.Failed {
             throw Failed(description: "lp failed: \(e.output)")
+        }
+    }
+
+    /// A tape printer's job for a label PDF: rendered at the resolution the labels were composed at, every label
+    /// `copies` times in one job.
+    public static func tapeJob(file: URL, printer: PrinterInfo, size: LabelSize, copies: Int, cut: Brother.Cut) throws -> (data: Data, labels: Int, tape: Brother.Tape) {
+        guard let width = size.tapeMM?.width, let model = Brother.Model.named(printer.makeAndModel) ?? Brother.Model.all.first,
+              let tape = model.tape(widthMM: width) else {
+            throw Failed(description: "\(size.primary) isn't a size on tape\nChoose a size on the loaded tape")
+        }
+        let bitmaps = try LabelRaster.bitmaps(pdf: file, dpi: printer.dpi ?? model.dpi)
+        return (Brother.job(bitmaps, tape: tape, model: model, cut: cut, copies: copies), bitmaps.count * max(1, copies), tape)
+    }
+
+    static func sendTape(file: URL, printer: PrinterInfo, size: LabelSize, copies: Int, cut: Brother.Cut) throws -> String {
+        let job = try tapeJob(file: file, printer: printer, size: size, copies: copies, cut: cut)
+        let model = Brother.Model.named(printer.makeAndModel) ?? .ptP750W
+        do {
+            let link = try Brother.route(printer.brotherLinks)
+            return try Brother.print(job.data, labels: job.labels, lengthMM: size.tapeMM?.length ?? 50, tape: job.tape, model: model, on: link)
+        } catch let e as Brother.Failed {
+            throw Failed(description: e.description)
+        } catch let e as SNMP.Failed {
+            throw Failed(description: "\(printer.displayName) didn't answer: \(e.description)\nIts Wi-Fi may be off: check its Wi-Fi light, or connect it over USB")
+        } catch let e as Zebra.Failed {
+            throw Failed(description: "\(e.description)\nIts Wi-Fi may be off: check its Wi-Fi light, or connect it over USB")
         }
     }
 

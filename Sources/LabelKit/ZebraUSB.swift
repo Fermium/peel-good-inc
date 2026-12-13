@@ -18,7 +18,7 @@ extension Zebra {
 
     private static var notOnUSB: Failed { Failed(description: "the printer isn't connected over USB") }
 
-    private static let zebraVendor = 0x0a5f
+    static let zebraVendor = 0x0a5f
 
     private static func printerInterfaces() -> CFMutableDictionary {
         IOUSBHostInterface.__createMatchingDictionary(
@@ -32,27 +32,26 @@ extension Zebra {
                                         IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? T
     }
 
-    /// Each attached Zebra's printer interface, with what `Link.usb` names it by: its USB serial
-    /// number, or its port when that can't tell it apart. Asks IOKit only: nothing is opened, so a
-    /// printer in use still shows up. The caller releases the services.
-    private static func attached() -> [(id: String, service: io_service_t)] {
+    /// Each attached printer interface from `vendor` (a Zebra by default), with what `Link.usb` names it by:
+    /// its USB serial number, or its port when that can't tell it apart. Asks IOKit only: nothing is opened,
+    /// so a printer in use still shows up. The caller releases the services.
+    static func attached(vendor: Int = zebraVendor) -> [(id: String, product: Int, service: io_service_t)] {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, printerInterfaces(), &iterator) == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(iterator) }
-        var found: [(serial: String, port: String, model: String, service: io_service_t)] = []
+        var found: [(serial: String, port: String, model: String, product: Int, service: io_service_t)] = []
         while case let service = IOIteratorNext(iterator), service != 0 {
-            let vendor: Int? = property(service, "idVendor")
-            guard vendor == zebraVendor else { IOObjectRelease(service); continue }
+            guard property(service, "idVendor") == vendor else { IOObjectRelease(service); continue }
             let product: Int = property(service, "idProduct") ?? 0, location: Int = property(service, "locationID") ?? 0
             found.append((
                 serial: ((property(service, "USB Serial Number") as String?) ?? "").trimmingCharacters(in: .whitespaces),
-                port: String(format: "usb:%04x:%04x:%08x", zebraVendor, product, location),
+                port: String(format: "usb:%04x:%04x:%08x", vendor, product, location),
                 model: property(service, "USB Product Name") ?? "Zebra",
-                service: service
+                product: product, service: service
             ))
         }
         return found.map { f in
-            (usableSerial(f.serial, model: f.model, among: found.map(\.serial)) ? f.serial : f.port, f.service)
+            (usableSerial(f.serial, model: f.model, among: found.map(\.serial)) ? f.serial : f.port, f.product, f.service)
         }
     }
 
@@ -146,11 +145,13 @@ extension Zebra {
     final class USBPort: Channel, @unchecked Sendable {
         private static let ports = Mutex<[String: USBPort]>([:])
 
-        static func named(_ id: String) -> USBPort {
+        /// The port for printer `id` from `vendor` (a Zebra by default).
+        static func named(_ id: String, vendor: Int = zebraVendor) -> USBPort {
             ports.withLock { ports in
-                if let port = ports[id] { return port }
-                let port = USBPort(id: id)
-                ports[id] = port
+                let key = "\(vendor)/\(id)"
+                if let port = ports[key] { return port }
+                let port = USBPort(id: id, vendor: vendor)
+                ports[key] = port
                 return port
             }
         }
@@ -186,7 +187,8 @@ extension Zebra {
         }
 
         let id: String
-        let label = Zebra.usbLabel
+        let vendor: Int
+        var label: String { vendor == zebraVendor ? Zebra.usbLabel : "the USB printer" }
         /// Held for a whole print.
         let job = NSLock()
         /// Held for each command. A write keeps it throughout, so nothing lands inside a format.
@@ -195,7 +197,12 @@ extension Zebra {
         private var users = 0
         private var open: Open?
 
-        private init(id: String) { self.id = id }
+        private init(id: String, vendor: Int) {
+            self.id = id
+            self.vendor = vendor
+        }
+
+        private var isZebra: Bool { vendor == zebraVendor }
 
         /// Runs `body` with the printer open, sharing it if a print already holds it.
         func whileOpen<T>(within timeout: TimeInterval, _ body: () throws -> T) throws -> T {
@@ -220,7 +227,7 @@ extension Zebra {
         /// False when the printer is there but can't be opened right now.
         private func addUser() throws -> Bool {
             if users == 0 {
-                let printers = attached()
+                let printers = attached(vendor: vendor)
                 defer { printers.forEach { IOObjectRelease($0.service) } }
                 guard let service = printers.first(where: { $0.id == id })?.service else { throw notOnUSB }
                 guard let interface = try? IOUSBHostInterface(__ioService: service, options: [], queue: queue, interestHandler: nil) else { return false }
@@ -257,11 +264,25 @@ extension Zebra {
             return String(decoding: reply, as: UTF8.self)
         }
 
+        /// Sends bytes and returns the raw reply, for printers that answer in binary.
+        func exchange(_ command: Data, timeout: TimeInterval, quiet: TimeInterval, done: ([UInt8]) -> Bool) throws -> [UInt8] {
+            try transfer.withLock { try ask(command, timeout: timeout, quiet: quiet, done: done) }
+        }
+
+        /// Reads what the printer sends by itself, such as a Brother's "printed" and error notices.
+        func listen(within seconds: TimeInterval) throws -> [UInt8] {
+            try transfer.withLock { try read(within: seconds) }
+        }
+
         private func ask(_ command: String, timeout: TimeInterval, quiet: TimeInterval, done: ([UInt8]) -> Bool) throws -> [UInt8] {
+            try ask(Data(command.utf8), timeout: timeout, quiet: quiet, done: done)
+        }
+
+        private func ask(_ command: Data, timeout: TimeInterval, quiet: TimeInterval, done: ([UInt8]) -> Bool) throws -> [UInt8] {
             // An answer nobody read, from an earlier client or a command that replied late.
             var drained = 0
             while drained < 64, try !read(within: 0.03).isEmpty { drained += 1 }
-            let bytes = NSMutableData(data: try terminated(Data(command.utf8)))
+            let bytes = NSMutableData(data: try terminated(command))
             guard try writeChunk(bytes) == bytes.length else { throw Failed(description: "\(label) didn't take the command") }
             var reply: [UInt8] = []
             let deadline = Date().addingTimeInterval(timeout)
@@ -298,8 +319,15 @@ extension Zebra {
                     guard count < chunk.length else { continue }
                     // The printer stopped taking data. A write isn't an error yet: it may be busy printing.
                     let stalled = Date().timeIntervalSince(lastProgress)
-                    let reply = try? ask(Status.command, timeout: 2, quiet: 0.3, done: Status.isComplete)
-                    if let problem = reply.flatMap({ Status(reply: String(decoding: $0, as: UTF8.self)) })?.faults.first {
+                    let problem: String?
+                    if isZebra {
+                        let reply = try? ask(Status.command, timeout: 2, quiet: 0.3, done: Status.isComplete)
+                        problem = reply.flatMap({ Status(reply: String(decoding: $0, as: UTF8.self)) })?.faults.first
+                    } else {
+                        // A Brother takes no commands while it prints, but says when something stops it.
+                        problem = Brother.Status.all(in: (try? read(within: 0.3)) ?? []).last(where: { $0.kind == .error })?.problems.first
+                    }
+                    if let problem {
                         throw cutOff("\(label) stopped after \(sent) of \(data.count) bytes because \(problem)")
                     }
                     if stalled > Self.stallLimit {
@@ -316,10 +344,11 @@ extension Zebra {
         private static let stallLimit: TimeInterval = 30
 
         /// Data ending exactly on a packet boundary leaves it open whether the transfer has ended.
-        /// Printers ignore line ends between formats, so one more settles it.
+        /// Zebras ignore line ends between formats and Brothers skip a zero byte, so one more settles it.
         private func terminated(_ data: Data) throws -> Data {
             guard let open else { throw notOnUSB }
-            return data.count % open.packetSize == 0 ? data + [0x0D, 0x0A] : data
+            guard data.count % open.packetSize == 0 else { return data }
+            return data + (isZebra ? [0x0D, 0x0A] : [0x00])
         }
 
         /// What a pipe reports when time runs out. Bytes moved before that still count.
@@ -345,7 +374,7 @@ extension Zebra {
         }
 
         /// Whatever the printer has for us, or nothing once `seconds` pass.
-        private func read(within seconds: TimeInterval) throws -> [UInt8] {
+        func read(within seconds: TimeInterval) throws -> [UInt8] {
             guard let input = open?.input else { throw notOnUSB }
             let buffer = NSMutableData(length: 4096)!
             var count = 0

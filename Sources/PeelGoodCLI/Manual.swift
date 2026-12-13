@@ -171,6 +171,8 @@ public enum Manual {
         CLIOption("rotate", value: "MODE", help: "Turn the page to match the label: auto, none, cw or ccw. Default auto.", choices: choices(RotationMode.self)),
         ink, cutoff, toneGamma, nudge, darkness, printSpeed,
         CLIOption("no-snap", help: "Don't fit barcodes to the printer's dot grid."),
+        CLIOption("cut", value: "MODE", help: "Tape printers only: full cuts each label off, half leaves the labels on one strip with peel lines between them, chain cuts each label and leaves the last one for the next job. Default: the rule's, else the app's setting for the printer, else half.",
+                  choices: Brother.Cut.allCases.map(\.rawValue)),
     ]
 
     public static let globalOptions: [CLIOption] = [

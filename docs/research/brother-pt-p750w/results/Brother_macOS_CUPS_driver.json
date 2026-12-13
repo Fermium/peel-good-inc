@@ -1,0 +1,22 @@
+{
+  "name": "Brother macOS CUPS driver",
+  "kind": "official driver",
+  "licence": "Brother proprietary",
+  "maintenance": "Brother. Current Mac download list (macOS 12 to 26/27) offers only the Full Software Package (P-touch Editor, 2020) and P-touch Update Software 1.5.6 (firmware).",
+  "language": "n/a",
+  "p750w_support": "No CUPS driver for current macOS. Brother's Mac page says to print with AirPrint or P-touch Editor and that no driver needs installing. Checked on this Mac: `lpinfo -m` lists no Brother PPD and /Library/Printers has no Brother folder.",
+  "transports": "n/a",
+  "status_readback": "n/a",
+  "cut_and_media": "n/a",
+  "two_colour": "n/a",
+  "swift_macos_fit": "Not available, so nothing to integrate.",
+  "sandbox_app_store": "n/a",
+  "peel_good_fit": "Rules out a USB CUPS queue: over USB the Mac has no way to print to this model without Peel Good speaking the raster protocol itself.",
+  "risks": "Old Brother Mac drivers (10.x era) are unsupported on macOS 15+ and would be a dead end.",
+  "verdict": "Reject: does not exist for current macOS.",
+  "sources": [
+    "https://support.brother.com/g/b/downloadlist.aspx?c=us_ot&lang=en&prod=p750weus&os=10081",
+    "https://support.brother.com/g/b/producttop.aspx?c=us&lang=en&prod=p750weus"
+  ],
+  "uncertain": []
+}

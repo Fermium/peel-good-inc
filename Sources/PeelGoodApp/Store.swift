@@ -18,7 +18,9 @@ final class Store: ObservableObject {
 
     /// The first list is read synchronously so the app starts with printers.
     init(settings: AppSettings = .userDefaults(.standard),
-         list: @escaping @Sendable (AppSettings, Bool) -> [PrinterInfo] = { $0.printers(zebraStatus: $1 ? $0.zebraStatus() : [:]) }) {
+         list: @escaping @Sendable (AppSettings, Bool) -> [PrinterInfo] = {
+             $0.printers(zebraStatus: $1 ? $0.zebraStatus() : [:], brotherStatus: $1 ? $0.brotherStatus() : [:])
+         }) {
         self.settings = settings
         self.list = list
         printers = list(settings, false)
@@ -43,7 +45,9 @@ final class Store: ObservableObject {
             refreshing = false
             if fresh.map(\.name) != printers.map(\.name) || fresh.map(\.state) != printers.map(\.state)
                 || fresh.map(\.presets.count) != printers.map(\.presets.count) || fresh.map(\.problem) != printers.map(\.problem)
-                || fresh.map(\.zebraLinks) != printers.map(\.zebraLinks) || fresh.map(\.zebraUSBAttached) != printers.map(\.zebraUSBAttached) {
+                || fresh.map(\.zebraLinks) != printers.map(\.zebraLinks) || fresh.map(\.zebraUSBAttached) != printers.map(\.zebraUSBAttached)
+                || fresh.map(\.brotherLinks) != printers.map(\.brotherLinks) || fresh.map(\.brotherUSBAttached) != printers.map(\.brotherUSBAttached)
+                || fresh.map(\.tape) != printers.map(\.tape) || fresh.map(\.tapeText) != printers.map(\.tapeText) {
                 printers = fresh
             }
         }
@@ -129,9 +133,39 @@ final class Store: ObservableObject {
 
     func addZebra(_ profile: Zebra.Profile) {
         change { settings.remember(profile) }
-        printers = settings.printers(cups: printers.filter { !$0.speaksZPL })
+        printers = settings.printers(cups: printers.filter { !$0.speaksZPL && !$0.isTapePrinter })
         refresh()
     }
+
+    // MARK: Brothers
+
+    @discardableResult
+    func addBrother(_ profile: Brother.Profile) -> PrinterInfo {
+        var remembered = profile
+        change { remembered = settings.remember(profile) }
+        printers = settings.printers(cups: printers.filter { !$0.speaksZPL && !$0.isTapePrinter })
+        refresh()
+        return remembered.printer()
+    }
+
+    /// For screenshots: shows `printers` until the next refresh.
+    func preview(_ printers: [PrinterInfo]) { self.printers = printers }
+
+    func setBrotherConnection(_ connection: Brother.Connection, named name: String) {
+        guard var brother = settings.brother(named: name) else { return }
+        brother.prefers = connection
+        addBrother(brother)
+    }
+
+    func forgetBrother(named name: String) {
+        change { settings.forgetBrother(named: name) }
+        printers.removeAll { $0.name == name }
+        unchoose(name)
+    }
+
+    /// How a tape printer cuts Peel Good's labels.
+    func cut(for p: PrinterInfo) -> Brother.Cut { settings.savedCut(p.name) ?? .default }
+    func setCut(_ cut: Brother.Cut, for p: PrinterInfo) { change { settings.setCut(cut, for: p.name) } }
 
     func setZebraConnection(_ connection: Zebra.Connection, named name: String) {
         guard var zebra = settings.zebra(named: name) else { return }

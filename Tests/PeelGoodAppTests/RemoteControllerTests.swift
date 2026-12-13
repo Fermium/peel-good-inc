@@ -105,7 +105,7 @@ final class RemoteControllerTests: XCTestCase {
 
         let secrets = Secrets(), sent = Sent()
         let remote = RemoteController(secrets: secrets)
-        remote.sender = { file, _, _, _ in sent.add(file.lastPathComponent); return "test-1" }
+        remote.sender = { file, _, _, _, _ in sent.add(file.lastPathComponent); return "test-1" }
         var asked: [String] = []
         remote.ask = { name, _, _, _ in asked.append(name) }
         remote.start(store: store)
@@ -171,7 +171,7 @@ final class RemoteControllerTests: XCTestCase {
 
         let sent = Sent(), copies = Sent()
         let remote = RemoteController(secrets: Secrets())
-        remote.sender = { file, _, _, n in sent.add(file.lastPathComponent); copies.add("\(n)"); return "test-1" }
+        remote.sender = { file, _, _, n, _ in sent.add(file.lastPathComponent); copies.add("\(n)"); return "test-1" }
         remote.start(store: store)
         let source = RemoteSource(name: "Stream", kind: .http(HTTPSource(streamURL: "\(server.base)/events")))
         try await remote.add(source, secret: nil)
@@ -224,7 +224,7 @@ final class RemoteControllerTests: XCTestCase {
         let secrets = Secrets()
         secrets.delay = 0.3
         let remote = RemoteController(secrets: secrets)
-        remote.sender = { file, _, _, _ in sent.add(file.lastPathComponent); return "test-1" }
+        remote.sender = { file, _, _, _, _ in sent.add(file.lastPathComponent); return "test-1" }
         remote.start(store: store)
         var source = RemoteSource(name: "Server", kind: .http(HTTPSource(jobsURL: "\(server.base)/jobs", streamURL: "\(server.base)/events")))
         source.interval = 0.2

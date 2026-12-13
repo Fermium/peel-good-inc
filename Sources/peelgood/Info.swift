@@ -18,7 +18,7 @@ struct PrinterRow: Encodable {
 }
 
 func listPrinters(_ ctx: Context) throws -> ExitCode {
-    let printers = ctx.defaults.printers()
+    let printers = ctx.defaults.printers(brotherStatus: ctx.defaults.brotherStatus())
     if ctx.inv.has("names") {
         printers.forEach { print($0.name) }
         return .ok
@@ -72,7 +72,7 @@ struct SizeRow: Encodable {
 }
 
 func listSizes(_ ctx: Context) throws -> ExitCode {
-    let printers = ctx.defaults.printers()
+    let printers = ctx.defaults.printers(brotherStatus: ctx.defaults.brotherStatus())
     var inv = ctx.inv
     if let name = inv.arguments.first { inv.values["printer"] = name }
     let scoped = Context(inv: inv, out: ctx.out, err: ctx.err, defaults: ctx.defaults, tool: ctx.tool, environment: ctx.environment)

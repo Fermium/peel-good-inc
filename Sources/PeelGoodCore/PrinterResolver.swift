@@ -4,7 +4,7 @@ import LabelKit
 /// Which printers the app offers and which one a print goes to, the same way for drops, the API,
 /// MCP, rules and the command line.
 ///
-/// - Eligible printers take a 4x6 label or smaller and aren't hidden, label printers first.
+/// - Eligible printers take a 4x6 label or smaller, or print on tape, and aren't hidden, label printers first.
 /// - The default: the printer chosen in the app. With none chosen (or a hidden one), the system's label
 ///   printer (among eligible ones), else the first eligible printer. Hidden printers are never picked.
 /// - A chosen printer that isn't available is never replaced by another: see `chosenUnavailable`.
@@ -25,7 +25,7 @@ public struct PrinterResolver: Sendable {
     }
 
     public var eligible: [PrinterInfo] {
-        printers.filter { $0.resolve(.fourBySix) != nil && !hidden.contains($0.name) }
+        printers.filter { ($0.resolve(.fourBySix) != nil || $0.isTapePrinter) && !hidden.contains($0.name) }
             .sorted { ($0.isLabelPrinter ? 0 : 1, $0.name) < ($1.isLabelPrinter ? 0 : 1, $1.name) }
     }
 
@@ -71,6 +71,10 @@ public struct PrinterResolver: Sendable {
     public static func match(_ name: String, in printers: [PrinterInfo]) -> PrinterInfo? {
         let name = name.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return nil }
+        if name.lowercased().hasPrefix(Printers.brotherScheme) {
+            guard let link = Printers.brotherLink(name) else { return nil }
+            return printers.first { $0.brotherLinks.contains(link) }
+        }
         if Printers.zebraHost(name) != nil {
             guard let link = Printers.zebraLink(name) else { return nil }
             return printers.first { $0.zebraLinks.contains(link) }

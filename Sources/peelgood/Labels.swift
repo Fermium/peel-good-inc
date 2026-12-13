@@ -64,6 +64,8 @@ struct LabelRun {
         /// Every label of every file, in order: the one PDF that is sent (or would be), as the app sends a drop.
         var pdf: String?
         var lp: [String]?
+        /// The raster job sent (or that would be) to a tape printer, instead of `lp`.
+        var tapeJob: String?
         /// The ZPL sent (or that would be) to a Zebra, instead of `lp`.
         var zpl: String?
         var job: String?
@@ -78,7 +80,7 @@ struct LabelRun {
 
     func run() throws -> ExitCode {
         let inv = ctx.inv
-        let printers = ctx.defaults.printers()
+        let printers = ctx.defaults.printers(brotherStatus: ctx.defaults.brotherStatus())
         let sends = kind != .preview && !inv.has("dry-run")
         // A rule may name its own printer, so for files a missing default only counts once the rules have been read.
         let followsRules = kind == .print || kind == .preview
@@ -129,6 +131,14 @@ struct LabelRun {
         // A Zebra's darkness and speed: the app's for the printer, then the command line.
         let savedTuning = printer.map { ctx.defaults.zplTuning($0.name) } ?? .init()
         var tuning = try Layout.tuning(inv, base: savedTuning)
+        if let v = inv["cut"] {
+            guard let cut = Brother.Cut(parsing: v) else {
+                throw CLIError.usage("--cut needs full, half or chain", hint: "half leaves the labels on one strip; full cuts each one off.")
+            }
+            if printer?.isTapePrinter == true { options.cut = cut } else if let printer {
+                notes.append("--cut only applies to tape printers; \(printer.displayName) doesn't cut.")
+            }
+        }
         if printer?.speaksZPL == true {
             if savedTuning.darkness != nil, inv["darkness"] == nil { fromAppKeys.insert("darkness") }
             if savedTuning.speed != nil, inv["print-speed"] == nil { fromAppKeys.insert("printSpeed") }
@@ -369,6 +379,13 @@ struct LabelRun {
                 report.zplRestore = zpl?.restore.map { String(decoding: $0, as: UTF8.self) }
             } catch { throw CLIError("\(error)", hint: "`\(ctx.tool) doctor` checks the printer.", code: .printer) }
             report.zpl = url.path
+        } else if printer.isTapePrinter {
+            // The raster job a tape printer gets, written for the record: what is (or would be) sent.
+            let url = pdf.deletingPathExtension().appendingPathExtension("ptouch")
+            do {
+                try LabelPrint.tapeJob(file: pdf, printer: printer, size: options.size, copies: copies, cut: options.cut).data.write(to: url)
+            } catch { throw CLIError("\(error)", hint: "Choose a size on the loaded tape.", code: .printer) }
+            report.tapeJob = url.path
         } else {
             report.lp = ["lp"] + args
         }
@@ -376,7 +393,7 @@ struct LabelRun {
         if sends {
             do {
                 let id = try zpl.map { try LabelPrint.send($0, to: printer) }
-                    ?? LabelPrint.send(file: pdf, printer: printer, size: options.size, copies: copies)
+                    ?? LabelPrint.send(file: pdf, printer: printer, size: options.size, copies: copies, cut: options.cut)
                 report.job = id
                 ctx.say("\(s.ok) \(s.green("Sent \(what) to \(printer.displayName)")) \(s.dim(id))")
                 if let saved = record(pdf, source: first, printer: printer, size: options.size) {
@@ -388,7 +405,10 @@ struct LabelRun {
                                hint: "`\(ctx.tool) doctor` checks the printer and CUPS.", code: .printer)
             }
         } else {
-            if let link = printer.zebraLink, let path = report.zpl {
+            if printer.isTapePrinter {
+                let over = printer.brotherLinks.first?.label ?? "USB"
+                ctx.say("\(s.arrow) \(s.dim("dry run, \(what) on \(options.size.primary), \(options.cut.title.lowercased()), would send to \(printer.displayName) over \(over):")) \(tilde(report.tapeJob ?? ""))")
+            } else if let link = printer.zebraLink, let path = report.zpl {
                 ctx.say("\(s.arrow) \(s.dim("dry run, \(what), would send ZPL to \(link.label):")) \(tilde(path))")
             } else {
                 let shown = (["lp"] + args).map { $0.contains(" ") ? "'\($0)'" : $0 }.joined(separator: " ")

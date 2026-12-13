@@ -22,6 +22,8 @@ public enum SizeCatalog {
 
     /// The printer's presets plus every catalog size, each marked supported or not.
     public static func entries(for printer: PrinterInfo) -> [Entry] {
+        // A tape printer takes any length on its tape: no catalog of roll sizes to rule out.
+        if printer.isTapePrinter { return printer.menuSizes.map { Entry(size: $0, source: .printer) } }
         var entries = printer.presets.map { Entry(size: $0, source: .printer) }
         for size in standard where printer.preset(matching: size) == nil {
             entries.append(Entry(size: size, source: .catalog, unsupportedReason: reason(size, printer)))

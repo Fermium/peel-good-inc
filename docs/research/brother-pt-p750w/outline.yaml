@@ -1,0 +1,51 @@
+topic: "Supporting the Brother PT-P750W in Peel Good Inc. (USB and Wi-Fi)"
+date: 2026-12-13
+time_range: "unlimited, preferring 2024-2026 activity"
+printer:
+  model: PT-P750W
+  usb: "04f9:2062 (printer mode); 04f9:2065 is Editor Lite mass-storage mode"
+  usb_interface: "class 7/1/2 bidirectional, bulk in/out, 64-byte packets"
+  ieee1284_device_id: "MFG:Brother;CMD:PT-CBP;MDL:PT-P750W;CLS:PRINTER;CID:Brother LabelPrinter TypeA2"
+  network: "ptouch-p750w.lan 192.168.1.126 via DHCP; Bonjour _pdl-datastream._tcp, _printer._tcp, _http._tcp as 'Brother PT-P750W'; no _ipp._tcp seen"
+items:
+  - name: Brother macOS CUPS driver
+    category: official
+    description: "Brother's own macOS printer driver for the PT-P750W, if any exists for current macOS"
+  - name: AirPrint and IPP Everywhere
+    category: official
+    description: "Driverless printing over Wi-Fi through the Mac's CUPS, after a firmware update"
+  - name: Direct raster over USB (own Swift code)
+    category: protocol
+    description: "Brother PT raster command set sent over IOUSBHost bulk pipes, like Peel Good's Zebra USB path"
+  - name: Direct raster over TCP 9100 with SNMP status
+    category: protocol
+    description: "Same raster bytes over the raw port on Wi-Fi, status and confirmation over SNMP"
+  - name: IPP Print-Job carrying raw raster
+    category: protocol
+    description: "Raster bytes sent as application/octet-stream over IPP for job state, as measured by labelyard"
+  - name: PTouchKit (ptouch-swift)
+    category: library
+    description: "Apache-2.0 Swift package for PT-P710BT/E550W/P750W raster and status"
+  - name: ptouch (nbuchwitz, Python)
+    category: library
+    description: "LGPL Python library for P-touch printers over USB and TCP"
+  - name: ptouch-print, ptouch-rs and ptouch-print-server
+    category: library
+    description: "C and Rust USB tools and a PAPPL IPP Everywhere server for P-touch"
+  - name: brother_ql family and brother-label
+    category: library
+    description: "Python QL raster libraries, some forks with PT models"
+  - name: labelprinterkit and brother_pt
+    category: library
+    description: "Smaller Python PT raster libraries"
+  - name: Brother Print SDK (Mobile SDK, BRLMPrinterKit)
+    category: sdk
+    description: "Brother's closed-source iOS/Android SDK"
+  - name: b-PAC and P-touch Template mode
+    category: sdk
+    description: "Windows COM SDK and printer-side template printing"
+execution:
+  batch_size: 1
+  items_per_agent: 12
+  output_dir: ./results
+  note: "Run in-session by the dispatched worker (no sub-agents), see report.md 'Method'."

@@ -258,6 +258,15 @@ struct OutcomeSections: View {
             .disabled(targetPrinter.map { !$0.isLabelPrinter } ?? false)
             .help("Label printers only")
 
+            if targetPrinter?.isTapePrinter == true || outcome.cut != nil {
+                Picker("Cutting", selection: $outcome.cut) {
+                    Text(inherited { $0.cut.title }).tag(Brother.Cut?.none)
+                    Divider()
+                    ForEach(Brother.Cut.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
+                .help("Tape printers only")
+            }
+
             VStack(alignment: .leading, spacing: 4) {
                 Picker("When a file matches", selection: $outcome.action) {
                     Text("Default").tag(RuleAction?.none)

@@ -1,0 +1,22 @@
+{
+  "name": "ptouch (nbuchwitz, Python)",
+  "kind": "library",
+  "licence": "LGPL-2.1",
+  "maintenance": "nbuchwitz, last push 2026-06-13, 32 stars, on PyPI with docs.",
+  "language": "Python 3.11+, Pillow, pyusb",
+  "p750w_support": "Listed, but its PTP750W class sets USB_PRODUCT_ID 0x2065, which is the Editor Lite mass-storage ID, not 0x2062. So the USB path for this model is likely untested. labelyard prints to a P750W through it over TCP.",
+  "transports": "USB (pyusb) and TCP 9100.",
+  "status_readback": "Write only: it never reads status back.",
+  "cut_and_media": "Half cut between labels in print_multi, high resolution, heat shrink, TIFF compression. Chain printing is hard-coded off (issue #20).",
+  "two_colour": "No.",
+  "swift_macos_fit": "Poor as a dependency (Python runtime). Good as a byte-level test oracle.",
+  "sandbox_app_store": "n/a",
+  "peel_good_fit": "Reference only.",
+  "risks": "LGPL, so don't copy code into Peel Good; the PID bug shows thin P750W testing.",
+  "verdict": "Reference and golden-byte oracle only.",
+  "sources": [
+    "https://github.com/nbuchwitz/ptouch",
+    "https://ptouch.readthedocs.io/en/latest/userguide.html"
+  ],
+  "uncertain": []
+}

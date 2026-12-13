@@ -1,0 +1,25 @@
+{
+  "name": "AirPrint and IPP Everywhere",
+  "kind": "official driverless protocol",
+  "licence": "Apple AirPrint / PWG IPP",
+  "maintenance": "Brother lists the PT-P750W as AirPrint-compatible after a firmware update via P-touch Update Software.",
+  "language": "n/a",
+  "p750w_support": "Supported per Brother, but this unit advertises no _ipp._tcp over Bonjour today, so its firmware is probably older or AirPrint is off. labelyard found port 631 open on its PT-P750W (firmware 1.4.0) but never tested its IPP attributes.",
+  "transports": "Wi-Fi only (IPP over HTTP port 631). There is no IPP-over-USB on this model (its USB device ID is CMD:PT-CBP, no ippusb interface).",
+  "status_readback": "IPP printer-state and job state through CUPS; tape width would appear as the media that is ready, if the firmware reports it [uncertain].",
+  "cut_and_media": "[uncertain]",
+  "two_colour": "No (single-colour printer).",
+  "swift_macos_fit": "Uses Peel Good's existing `lp` path. Its 4x6 eligibility filter would hide a 24 mm tape printer, so it still needs code changes.",
+  "sandbox_app_store": "None beyond today's CUPS use.",
+  "peel_good_fit": "Fits the CUPS model, but Apple's PDF-to-URF pipeline would scale and dither the label a second time, Peel Good can't pick half cut or chain, and the media list is unknown until the printer is updated.",
+  "risks": "Needs a firmware update first. Media names and cut options are unknown. Brother warns that AirPrint 'may not be able to print an entire page'. A saved queue by IP would also show up over Bonjour under the same name (issue #31 path).",
+  "verdict": "Optional later: worth a read-only get-printer-attributes once the firmware is updated. Not the main route.",
+  "sources": [
+    "https://support.brother.com/g/b/downloadlist.aspx?c=us_ot&lang=en&prod=p750weus&os=10081",
+    "https://support.brother.com/g/b/producttop.aspx?c=us&lang=en&prod=p750weus&direct=d5p2",
+    "https://github.com/strausmann/labelyard/issues/393"
+  ],
+  "uncertain": [
+    "cut_and_media"
+  ]
+}

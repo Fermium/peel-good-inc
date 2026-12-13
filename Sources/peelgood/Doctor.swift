@@ -30,7 +30,7 @@ struct Doctor {
         else { add("CUPS", .failed, "Print system isn't answering", fix: "Restart the Mac, or reset printing in System Settings > Printers & Scanners.") }
 
         // Printers
-        let printers = ctx.defaults.printers()
+        let printers = ctx.defaults.printers(brotherStatus: ctx.defaults.brotherStatus())
         let labelPrinters = printers.filter(\.isLabelPrinter)
         if printers.isEmpty {
             add("Printers", .failed, "No printers on this Mac", fix: "Add one in System Settings > Printers & Scanners.")

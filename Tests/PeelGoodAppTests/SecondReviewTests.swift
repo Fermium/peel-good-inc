@@ -69,7 +69,7 @@ final class SecondReviewTests: XCTestCase {
         guard eligible.count >= 2, let current = store.printer, let other = eligible.first(where: { $0.name != current.name }) else {
             throw XCTSkip("needs two printer queues (nothing is sent to them)")
         }
-        let service = AppLabelService(store: store, sender: { _, _, _, _ in "never" })
+        let service = AppLabelService(store: store, sender: { _, _, _, _, _ in "never" })
         service.rules = RuleEngine(fileURL: nil)
         var rule = Rule(name: "From apps", conditions: [RuleCondition(field: .trigger, op: .is, values: [RuleTrigger.api.rawValue])])
         rule.outcome.printer = other.name
