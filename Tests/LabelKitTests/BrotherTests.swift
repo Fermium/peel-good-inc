@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import LabelKit
@@ -236,5 +237,91 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(SNMP.parseResponse(reply, requestID: 78) == nil)
         #expect(SNMP.integer(-1) == [0x02, 0x01, 0xFF])
         #expect(SNMP.integer(128) == [0x02, 0x02, 0x00, 0x80])
+    }
+}
+
+/// Davide's first test print lost the end of "40 mm": the test file's text ran past its own 50 mm page. These
+/// check the other suspects, so ink up to a page's edge reaches the tape: the composed length, the feed at each
+/// end, and the centring on the printable pins.
+@Suite struct TapeEdgeTests {
+    /// A 50 × 18 mm landscape page with a 1 mm black bar along each edge.
+    func edgePage() throws -> SourcePage {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tape-edge-\(UUID().uuidString).pdf")
+        let mm = 72 / 25.4
+        var box = CGRect(x: 0, y: 0, width: 50 * mm, height: 18 * mm)
+        let pdf = try #require(CGContext(url as CFURL, mediaBox: &box, nil))
+        pdf.beginPDFPage(nil)
+        pdf.setFillColor(gray: 0, alpha: 1)
+        pdf.fill(CGRect(x: 0, y: 0, width: 1 * mm, height: box.height))
+        pdf.fill(CGRect(x: box.width - 1 * mm, y: 0, width: 1 * mm, height: box.height))
+        pdf.fill(CGRect(x: 0, y: 0, width: box.width, height: 1 * mm))
+        pdf.fill(CGRect(x: 0, y: box.height - 1 * mm, width: box.width, height: 1 * mm))
+        pdf.endPDFPage()
+        pdf.closePDF()
+        defer { try? FileManager.default.removeItem(at: url) }
+        return try #require(try DocumentLoader.load(url).first)
+    }
+
+    /// Raster lines of the first page, unpacked: 16 bytes each.
+    func lines(_ job: [UInt8]) -> [[UInt8]] {
+        var out: [[UInt8]] = [], i = 202
+        while i < job.count {
+            switch job[i] {
+            case 0x1B: i += [0x61: 4, 0x7A: 13, 0x4D: 4, 0x41: 4, 0x4B: 4, 0x64: 5][job[i + 2]] ?? 2
+            case 0x4D: i += 2
+            case 0x5A: out.append([UInt8](repeating: 0, count: 16)); i += 1
+            case 0x47:
+                let n = Int(job[i + 1]) | Int(job[i + 2]) << 8
+                var line: [UInt8] = [], j = i + 3
+                while j < i + 3 + n {
+                    let h = Int8(bitPattern: job[j])
+                    if h >= 0 { line += job[(j + 1)...(j + 1 + Int(h))]; j += Int(h) + 2 } else { line += Array(repeating: job[j + 1], count: 1 - Int(h)); j += 2 }
+                }
+                out.append(line)
+                i += 3 + n
+            default: return out
+            }
+        }
+        return out
+    }
+
+    @Test func inkAtThePageEdgesReachesTheTape() throws {
+        let tape = try #require(Brother.Model.ptP750W.tape(widthMM: 24))
+        var o = LabelOptions()
+        o.size = .tape(tape, lengthMM: 50, dpi: 180)
+        o.dpi = 180
+        o.fit = .fitPage
+        let label = try LabelComposer.compose(try edgePage(), o)
+        #expect(label.clip.isEmpty, "clipped \(label.clip)")
+        let rows = lines([UInt8](Brother.job([label.bitmap], tape: tape)))
+        // 50 mm of tape: the lines plus 14 dots of feed at each end.
+        #expect(rows.count + 2 * Brother.marginDots == Int((50 / 25.4 * 180).rounded()))
+        func inked(_ r: [UInt8]) -> Bool { r.contains { $0 != 0 } }
+        let first = try #require(rows.firstIndex(where: inked)), last = try #require(rows.lastIndex(where: inked))
+        // Fit page shrinks the page a little to the printable 18 mm, so the bars sit near the ends, not cut off.
+        #expect(first <= 20 && last >= rows.count - 21, "ink runs from line \(first) to \(last) of \(rows.count)")
+        // Across the tape the bars sit on the printable pins, centred: the length limits the scale, so a little
+        // room is left on each side, the same on both.
+        let pins = rows.flatMap { r in (0..<128).filter { r[$0 / 8] & (0x80 >> UInt8($0 % 8)) != 0 } }
+        let low = try #require(pins.min()), high = try #require(pins.max())
+        #expect(abs(low - (127 - high)) <= 1, "pins \(low) to \(high)")
+        #expect(low <= 12, "pins \(low) to \(high)")
+    }
+
+    @Test func theTapeTestLabelKeepsItsBorder() throws {
+        let tape = try #require(Brother.Model.ptP750W.tape(widthMM: 24))
+        var o = LabelOptions()
+        o.size = .tape(tape, lengthMM: 50, dpi: 180)
+        o.dpi = 180
+        TestLabel.pattern.adjust(&o)
+        let label = try LabelComposer.compose(TestLabel.pattern.page(size: o.size, title: "Brother PT-P750W, 24 × 50 mm tape"), o)
+        #expect(label.clip.isEmpty)
+        let rows = lines([UInt8](Brother.job([label.bitmap], tape: tape)))
+        func inked(_ r: [UInt8]) -> Bool { r.contains { $0 != 0 } }
+        // The border 1 mm in: about 7 dots from each end and each side.
+        let first = try #require(rows.firstIndex(where: inked)), last = try #require(rows.lastIndex(where: inked))
+        #expect((5...9).contains(first) && (5...9).contains(rows.count - 1 - last), "border at lines \(first) and \(last) of \(rows.count)")
+        let pins = rows.flatMap { r in (0..<128).filter { r[$0 / 8] & (0x80 >> UInt8($0 % 8)) != 0 } }
+        #expect((5...9).contains(pins.min() ?? 0) && (118...122).contains(pins.max() ?? 0), "border at pins \(pins.min() ?? -1) and \(pins.max() ?? -1)")
     }
 }

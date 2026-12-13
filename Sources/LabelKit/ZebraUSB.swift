@@ -289,8 +289,15 @@ extension Zebra {
             while Date() < deadline, !done(reply) {
                 let wait = reply.isEmpty ? deadline.timeIntervalSinceNow : min(quiet, deadline.timeIntervalSinceNow)
                 guard wait > 0 else { break }
+                let started = Date()
                 let chunk = try read(within: wait)
-                if chunk.isEmpty { break }
+                if chunk.isEmpty {
+                    // A read can also end early with nothing (a zero-length packet, seen on a Brother PT-P750W):
+                    // only a read that waited its full time means the printer has gone quiet.
+                    guard Date().timeIntervalSince(started) < wait - 0.02 else { break }
+                    Thread.sleep(forTimeInterval: 0.01)
+                    continue
+                }
                 reply += chunk
             }
             return reply

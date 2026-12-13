@@ -275,6 +275,9 @@ extension Brother {
             let blocks = Status.all(in: pending)
             if !blocks.isEmpty { pending.removeAll() }
             for s in blocks {
+                if ProcessInfo.processInfo.environment["PEELGOOD_DEBUG_BROTHER"] == "1" {
+                    FileHandle.standardError.write(Data("brother notice: kind \(s.kind.map { "\($0)" } ?? "?"), phase \(s.phase), errors \(s.error1) \(s.error2)\n".utf8))
+                }
                 if s.kind == .error || s.kind == .turnedOff {
                     throw Failed("the printer stopped after \(printed) of \(labels) labels: \(s.problems.first ?? "it turned off")")
                 }
