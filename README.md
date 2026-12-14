@@ -175,6 +175,12 @@ claude mcp add --transport http peel-good http://127.0.0.1:47311/mcp \
 
 For Claude Desktop, copy the config from Settings → API.
 
+## Glama
+
+[![Fermium/peel-good-inc MCP server](https://glama.ai/mcp/servers/Fermium/peel-good-inc/badges/score.svg)](https://glama.ai/mcp/servers/Fermium/peel-good-inc)
+
+The MCP server of Peel Good Inc. is listed on [Glama](https://glama.ai/mcp/servers/Fermium/peel-good-inc), where you can browse its tools and check its quality score.
+
 ## Command line
 
 ```
