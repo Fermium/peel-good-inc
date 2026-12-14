@@ -314,6 +314,34 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(low <= 12, "pins \(low) to \(high)")
     }
 
+    /// Davide's test label printed without the gray ramp the preview showed: the tape pattern had none. Now it
+    /// carries one drawn as dots, so it prints as a ramp in Crisp, the test label's ink.
+    @Test func theTapeTestLabelPrintsAGrayRamp() throws {
+        let tape = try #require(Brother.Model.ptP750W.tape(widthMM: 24))
+        var o = LabelOptions()
+        o.size = .tape(tape, lengthMM: 50, dpi: 180)
+        o.dpi = 180
+        TestLabel.pattern.adjust(&o)
+        #expect(o.ink == .crisp)
+        let label = try LabelComposer.compose(TestLabel.pattern.page(size: o.size, title: "Brother PT-P750W, 24 × 50 mm tape"), o)
+        // As the tape reads: along it left to right, its top edge up.
+        let tapeView = label.bitmap.rotatedCounterClockwise()
+        let dotsPerMM = 180 / 25.4, height = Double(tapeView.height) / dotsPerMM
+        // The ramp is 4.2 to 7.2 mm above the bottom edge; read the middle millimetre.
+        let rows = Int(((height - 6.2) * dotsPerMM).rounded())...Int(((height - 5.2) * dotsPerMM).rounded())
+        let length = Double(tapeView.width) / dotsPerMM, cellMM = (length - 5) / 10
+        let coverage: [Double] = (0..<10).map { i in
+            let from = Int(((2.5 + cellMM * (Double(i) + 0.2)) * dotsPerMM).rounded())
+            let to = Int(((2.5 + cellMM * (Double(i) + 0.8)) * dotsPerMM).rounded())
+            var black = 0, all = 0
+            for y in rows { for x in from..<to { all += 1; if tapeView[x, y] < 128 { black += 1 } } }
+            return Double(black) / Double(all)
+        }
+        #expect(coverage.first! < 0.1 && coverage.last! > 0.9, "coverage \(coverage)")
+        #expect(zip(coverage, coverage.dropFirst()).allSatisfy { $0 <= $1 + 0.02 }, "coverage \(coverage)")
+        #expect(coverage.filter { (0.1...0.9).contains($0) }.count >= 6, "coverage \(coverage)")
+    }
+
     @Test func theTapeTestLabelKeepsItsBorder() throws {
         let tape = try #require(Brother.Model.ptP750W.tape(widthMM: 24))
         var o = LabelOptions()
@@ -389,5 +417,26 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         let k = try #require(job.indices.first { job[$0] == 0x1B && job[$0 + 1] == 0x69 && job[$0 + 2] == 0x4B })
         #expect(job[k + 3] & 0x04 == 0)
         #expect(!job.indices.contains { job[$0] == 0x1B && job[$0 + 1] == 0x69 && job[$0 + 2] == 0x41 })
+    }
+}
+
+@Suite struct PrinterJobQueueTests {
+    /// Two jobs for one printer on the network go one after the other, Zebra or Brother: they share the lock.
+    @Test func jobsForOneAddressWaitTheirTurn() async throws {
+        final class Log: @unchecked Sendable { var inside = 0, most = 0; let lock = NSLock() }
+        let log = Log()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<3 {
+                group.addTask {
+                    _ = try? Zebra.holding(.network("192.0.2.9")) { _ in
+                        log.lock.withLock { log.inside += 1; log.most = max(log.most, log.inside) }
+                        Thread.sleep(forTimeInterval: 0.1)
+                        log.lock.withLock { log.inside -= 1 }
+                    }
+                }
+            }
+        }
+        #expect(log.most == 1)
+        #expect(Zebra.networkJob("Printer.local") === Zebra.networkJob("printer.local"))
     }
 }

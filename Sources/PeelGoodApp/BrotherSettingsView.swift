@@ -161,9 +161,9 @@ extension Brother.Cut {
     /// What the choice does, for the Cutting picker's help.
     var help: String {
         switch self {
-        case .full: "Every label comes out on its own"
-        case .half: "Copies stay on one strip with peel lines between them, and the strip is cut off at the end"
-        case .chain: "Every label is cut off, and the last one comes out with the next job, which saves tape"
+        case .full: "Every label comes out cut off on its own"
+        case .half: "Labels stay on one strip with peel lines between them, and the strip is cut off after the last one"
+        case .chain: "Every label is cut off except the last, which stays in the printer and is cut off when the next job starts, so the next job doesn't waste blank tape first"
         }
     }
 }

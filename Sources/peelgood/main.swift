@@ -36,6 +36,8 @@ func run() throws -> ExitCode {
     case "step-wedge": return try LabelRun(ctx: ctx, kind: .stepWedge).run()
     case "printers": return try listPrinters(ctx)
     case "sizes": return try listSizes(ctx)
+    case "add-brother": return try BrotherCommand(ctx: ctx).add(inv.arguments[0])
+    case "remove-brother": return try BrotherCommand(ctx: ctx).remove(inv.arguments[0])
     case "doctor": return Doctor(ctx: ctx).run()
     case "history": return try listHistory(ctx)
     case "version": return showVersion(ctx)

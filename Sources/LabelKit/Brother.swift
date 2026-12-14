@@ -174,9 +174,9 @@ public enum Brother {
 
         public var title: String {
             switch self {
-            case .full: "Cut each label"
-            case .half: "Half cut between labels"
-            case .chain: "Chain, cut with the next job"
+            case .full: "Cut each label off"
+            case .half: "Keep labels on one strip"
+            case .chain: "Leave the last label in the printer"
             }
         }
 

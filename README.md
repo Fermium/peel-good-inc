@@ -25,6 +25,7 @@ A small, simple, delightful Mac menu bar app that prints your labels instantly. 
 - MCP Server to use the printer through AI clients as well as use AI to automatically configure and test the app.
 - Common label sizes: 4 × 6, 4 × 8, 4 × 4, 4 × 3, 4 × 2, 3 × 5, 3 × 3, 3 × 2, 2.5 × 1.5, 2.25 × 2.25, 2.25 × 1.25 and 2 × 2 in, metric rolls such as 100 × 150 mm, and custom sizes.
 - Prints to Zebra printers on USB or your network in ZPL, no driver needed.
+- Prints to Brother P-touch tape printers (PT-P750W and more) on USB or your network, no driver needed.
 - Watches a folder for new files.
 - Prints from S3 buckets, HTTPS URLs and Server-Sent Events streams, optionally using end-to-end encryption.
 - After printing it can tag the file in Finder, rename it, move it or put it in the Trash, so you always know which labels are done.
@@ -97,6 +98,17 @@ When it starts, *Peel Good Inc.* looks for Zebra printers on USB and your networ
 - live status: head open, out of labels, paused
 
 Tested on a Zebra GX420t.
+
+## Brother P-touch tape printers
+
+macOS has no driver for Brother's P-touch tape printers. *Peel Good Inc.* sends them Brother's own raster commands over USB, or over Wi-Fi to port 9100 with SNMP for status. A printer on both shows up once, matched by serial number.
+
+- Sizes follow the tape that's loaded, such as 24 × 50 mm; another tape width is refused, and the job never goes to another printer.
+- Cutting per printer or rule: cut each label off, keep labels on one strip with peel lines between them, or leave the last label in the printer so the next job doesn't waste blank tape.
+- Add one in Settings → Printers → Add Brother Printer, with the MCP tool `add_brother_printer`, `POST /v1/printers/brother`, or `peelgood add-brother usb` (or an address). Remove it the same way.
+- To keep it reachable on Wi-Fi, set Auto power off to Off in Brother's P-touch Utility; it can't be woken over the network.
+
+Tested on a PT-P750W. The PT-E550W, P710BT, P900 series, P700, H500 and E500 follow Brother's documentation or tested open source libraries and are marked not tested yet ([details](docs/research/brother-pt-p750w/MODELS.md)).
 
 ## Install
 

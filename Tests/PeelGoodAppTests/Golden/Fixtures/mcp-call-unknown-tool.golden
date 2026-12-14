@@ -5,7 +5,7 @@ request-header: Accept: application/json, text/event-stream
 request-header: Content-Type: application/json
 request-header: Mcp-Session-Id: <uuid>
 request-header: MCP-Protocol-Version: 2025-06-18
-request-body: {"id":22,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"nothing_here"}}
+request-body: {"id":24,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"nothing_here"}}
 status: 200
 Content-Type: text/event-stream
 Cache-Control: no-cache, no-transform
@@ -16,11 +16,11 @@ WWW-Authenticate: (absent)
 Mcp-Session-Id: (present)
 header-names: cache-control, content-type, mcp-session-id, x-content-type-options
 body:
-id: 22_43
+id: 24_47
 data: 
 
-id: 22_44
+id: 24_48
 event: message
-data: {"id":22,"jsonrpc":"2.0","result":{"content":[{"text":"No tool named nothing_here. (no_tool)","type":"text"}],"isError":true}}
+data: {"id":24,"jsonrpc":"2.0","result":{"content":[{"text":"No tool named nothing_here. (no_tool)","type":"text"}],"isError":true}}
 
 
