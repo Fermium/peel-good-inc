@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
         History.prune(keepingDays: store.historyDays)
         Notifier.shared.setUp()
         ZebraSetup.scanAtLaunch(store: store)
+        BrotherSetup.scanAtLaunch(store: store)
         PDFServices.repair()
         VirtualPrinterController.shared.onDocument = { [weak self] file, _ in self?.printOnDefault([file], trigger: .printDialog) }
         if store.virtualPrinter { VirtualPrinterController.shared.start() }

@@ -59,6 +59,11 @@ struct Context {
         let resolver = resolver(printers)
         if let (name, from) = requestedPrinter {
             if let p = resolver.find(name) { return (p, from) }
+            if name.lowercased().hasPrefix(Printers.brotherScheme) {
+                do { return (try Printers.brother(named: name), from) } catch {
+                    throw CLIError("\(error)", hint: "Is the printer on and connected?", code: .printer)
+                }
+            }
             if let host = Printers.zebraHost(name) {
                 do { return (try Printers.zebra(host: host), from) } catch {
                     throw CLIError("\(error)", hint: "Is the printer on and connected?", code: .printer)

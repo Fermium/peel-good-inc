@@ -119,7 +119,7 @@ enum MCPTools {
         }.joined(separator: "; ")
         return """
         A rule is {name, isEnabled, matchAll, conditions: [{field, op, values: [text], number}], \
-        outcome: {printer, size, fit: fill|fit-page|direct|cover, scale: percent for direct, ink, snap: false to leave barcodes off the dot grid, action: print|review|ask, copies, tag: default|none|{name, color}}}. \
+        outcome: {printer, size, fit: fill|fit-page|direct|cover, scale: percent for direct, ink, snap: false to leave barcodes off the dot grid, cut: full|half|chain for tape printers, action: print|review|ask, copies, tag: default|none|{name, color}}}. \
         Outcome fields left out use the default printer and its settings; action review shows the preview. \
         tag default uses the tag in General, none adds no tag; nothing is tagged while General's Finder tag is off. \
         Rules run top to bottom; the first match wins, else Everything else, which always uses the default printer and its settings. \

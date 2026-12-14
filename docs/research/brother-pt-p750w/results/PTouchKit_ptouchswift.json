@@ -1,0 +1,21 @@
+{
+  "name": "PTouchKit (ptouch-swift)",
+  "kind": "library",
+  "licence": "Apache-2.0",
+  "maintenance": "realtomkwok, created 2026-11-19, last push 2026-11-28, 0 stars, marked work in progress.",
+  "language": "Swift 6, macOS 15 / iOS 18, Foundation only",
+  "p750w_support": "Claims the E550W/P750W as siblings; hardware-tested only on a PT-P710BT.",
+  "transports": "IOUSBHost USB, IOBluetooth RFCOMM, iOS ExternalAccessory; no TCP or SNMP.",
+  "status_readback": "Parses the 32-byte status block.",
+  "cut_and_media": "Model and tape tables, encoder byte-for-byte equal to the Python ptouch library on 22 golden jobs, optional pre-cut.",
+  "two_colour": "No.",
+  "swift_macos_fit": "The best language and platform fit, and Apache-2.0 is compatible.",
+  "sandbox_app_store": "Its USB transport needs no entitlement outside the sandbox.",
+  "peel_good_fit": "Its encoder could be used, but Peel Good owns its transports and status handling (Zebra.Channel), and the P710BT differs from the P750W (no half cut, no ESC i A, no Template mode).",
+  "risks": "Three weeks old, one author, no P750W hardware test; a dependency Peel Good would have to track.",
+  "verdict": "Use as a reference and a test oracle, not as a dependency.",
+  "sources": [
+    "https://github.com/realtomkwok/ptouch-swift"
+  ],
+  "uncertain": []
+}

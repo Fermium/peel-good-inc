@@ -28,7 +28,7 @@ final class MissingPrinterTests: XCTestCase {
     }
 
     private func service(_ store: Store) -> AppLabelService {
-        let service = AppLabelService(store: store, sender: { _, _, _, _ in XCTFail("nothing may print"); return "" })
+        let service = AppLabelService(store: store, sender: { _, _, _, _, _ in XCTFail("nothing may print"); return "" })
         service.rules = RuleEngine(fileURL: nil)
         return service
     }
@@ -96,7 +96,7 @@ final class MissingPrinterTests: XCTestCase {
         let delivery = Delivery(id: "a", name: "a.pdf", file: try JobFlowTests.twoPagePDF(), copies: nil, forced: true)
         for store in [store([Self.other]), store([Self.label], [Self.other])] {
             let result = await RemoteController.deliver(delivery, origin: "https://s3.example.com/", store: store, engine: RuleEngine(fileURL: nil),
-                                                        sender: { _, _, _, _ in XCTFail("nothing may print"); return "" })
+                                                        sender: { _, _, _, _, _ in XCTFail("nothing may print"); return "" })
             guard case .notReady(let reason) = result else { XCTFail("\(result)"); continue }
             XCTAssertTrue(reason.hasPrefix("Peel Good can't print to Acme 4in"), reason)
         }

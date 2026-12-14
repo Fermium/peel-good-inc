@@ -1,0 +1,22 @@
+{
+  "name": "labelprinterkit and brother_pt",
+  "kind": "library",
+  "licence": "Apache-2.0 (both)",
+  "maintenance": "labelprinterkit (KIT): last push 2024-08. brother_pt: pushed 2026-12, 35 stars, author tests on a P710BT only.",
+  "language": "Python",
+  "p750w_support": "labelprinterkit lists the P750W as supported; brother_pt lists it as untested.",
+  "transports": "labelprinterkit: USB, Bluetooth serial, TCP. brother_pt: USB.",
+  "status_readback": "USB.",
+  "cut_and_media": "Basic cut options.",
+  "two_colour": "No.",
+  "swift_macos_fit": "Poor (Python).",
+  "sandbox_app_store": "n/a",
+  "peel_good_fit": "Reference only.",
+  "risks": "Little maintenance (labelprinterkit).",
+  "verdict": "Reference only.",
+  "sources": [
+    "https://github.com/ogelpre/labelprinterkit",
+    "https://github.com/treideme/brother_pt"
+  ],
+  "uncertain": []
+}

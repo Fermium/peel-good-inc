@@ -1,0 +1,22 @@
+fields:
+  basic_info:
+    - {name: name, description: "Name of the route or library", detail_level: brief}
+    - {name: kind, description: "driver, protocol, library, SDK", detail_level: brief}
+    - {name: licence, description: "Licence or terms", detail_level: brief}
+    - {name: maintenance, description: "Who maintains it and last activity", detail_level: brief}
+    - {name: language, description: "Implementation language", detail_level: brief}
+  technical_features:
+    - {name: p750w_support, description: "Does it support the PT-P750W, and is that tested on hardware", detail_level: moderate}
+    - {name: transports, description: "USB, TCP 9100, IPP, Bluetooth, SNMP", detail_level: brief}
+    - {name: status_readback, description: "Can it read tape width, errors, job completion", detail_level: moderate}
+    - {name: cut_and_media, description: "Full/half cut, chain printing, tape widths 3.5-24 mm, heat shrink, margins", detail_level: moderate}
+    - {name: two_colour, description: "Two-colour printing (the PT-P750W is single colour; tape colour is only detected)", detail_level: brief}
+  integration:
+    - {name: swift_macos_fit, description: "How it fits a Swift 6 macOS 15 app built with SwiftPM", detail_level: moderate}
+    - {name: sandbox_app_store, description: "Sandbox, notarisation, App Store impact (Peel Good ships outside the App Store, main app not sandboxed)", detail_level: brief}
+    - {name: peel_good_fit, description: "How it fits Peel Good's printer model, resolver and rules", detail_level: moderate}
+  verdict:
+    - {name: risks, description: "Main risks", detail_level: moderate}
+    - {name: verdict, description: "Use, use as reference, or reject", detail_level: brief}
+    - {name: sources, description: "Evidence links", detail_level: brief}
+uncertain: []

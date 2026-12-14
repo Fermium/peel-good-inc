@@ -6,9 +6,15 @@ extension LabelSize {
     /// "4 × 6 in (102 × 152 mm)", or "100 × 150 mm (3.94 × 5.91 in)" for metric rolls.
     public var display: String { "\(primary) (\(secondary))" }
     /// "4 × 6 in", or "100 × 150 mm" for metric rolls.
-    public var primary: String { isMetric ? mmText : inchText }
+    public var primary: String {
+        if let tape = tapeMM { return "\(LabelSize.format(tape.width)) × \(LabelSize.format(tape.length)) mm tape" }
+        return isMetric ? mmText : inchText
+    }
     /// The other unit: "102 × 152 mm", or "3.94 × 5.91 in".
-    public var secondary: String { isMetric ? inchText : mmText }
+    public var secondary: String {
+        if tapeMM != nil { return "\(String(format: "%.1f", width * 25.4)) × \(String(format: "%.1f", height * 25.4)) mm printable" }
+        return isMetric ? inchText : mmText
+    }
     private var inchText: String { "\(LabelSize.format(width)) × \(LabelSize.format(height)) in" }
     private var mmText: String { "\(LabelSize.millimetres(width)) × \(LabelSize.millimetres(height)) mm" }
 }

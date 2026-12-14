@@ -161,6 +161,9 @@ public enum Manual {
     public static let printSpeed = CLIOption("print-speed", value: "IPS",
                                              help: "Zebra only: print speed for these labels in inches per second, \(Limits.printSpeed.lowerBound) to \(Limits.printSpeed.upperBound), or printer for its own (ZPL ^PR). Slower prints darker. Applied while printing, then reset. Not saved to the printer. Default: the app's setting, else the printer's.")
 
+    public static let cut = CLIOption("cut", value: "MODE", help: "Tape printers only: full cuts each label off, half leaves the labels on one strip with peel lines between them, chain cuts each label and leaves the last one for the next job. Default: the rule's, else the app's setting for the printer, else half.",
+                                      choices: Brother.Cut.allCases.map(\.rawValue))
+
     public static let layout: [CLIOption] = [
         printer, size,
         CLIOption("fit", value: "MODE", help: "fill trims white margins and enlarges to the label edges; fit-page prints the whole page, shrunk only if needed; direct prints at physical size (see --scale), clipping what doesn't fit; cover trims and covers the label. fit and as-is still work. Default: the rule's, else the printer's, else fill.", choices: choices(FitMode.self)),
@@ -171,6 +174,7 @@ public enum Manual {
         CLIOption("rotate", value: "MODE", help: "Turn the page to match the label: auto, none, cw or ccw. Default auto.", choices: choices(RotationMode.self)),
         ink, cutoff, toneGamma, nudge, darkness, printSpeed,
         CLIOption("no-snap", help: "Don't fit barcodes to the printer's dot grid."),
+        cut,
     ]
 
     public static let globalOptions: [CLIOption] = [
@@ -210,14 +214,14 @@ public enum Manual {
                    ]),
         CLICommand("test-label", group: .labels, summary: "Print a calibration label",
                    discussion: "A border 2 mm in, rulers and a QR code. Use it to check offset and scale, then set a nudge in the app.",
-                   options: [printer, size, nudge, darkness, printSpeed, copies, dryRun, out],
+                   options: [printer, size, nudge, darkness, printSpeed, cut, copies, dryRun, out],
                    examples: [
                        CLIExample("peelgood test-label", "On your label printer at its size"),
                        CLIExample("peelgood test-label --size 2x1 --dry-run", "Check a small roll without printing"),
                    ]),
         CLICommand("step-wedge", aliases: ["wedge"], group: .labels, summary: "Print a gray ramp to compare ink modes",
                    discussion: "Steps from white to black in 10% stops, plus a smooth gradient. Print it once per ink mode to pick one for photos.",
-                   options: [printer, size, ink, cutoff, toneGamma, nudge, darkness, printSpeed, copies, dryRun, out],
+                   options: [printer, size, ink, cutoff, toneGamma, nudge, darkness, printSpeed, cut, copies, dryRun, out],
                    examples: [
                        CLIExample("peelgood step-wedge --ink photo", "See how dithering renders grays"),
                        CLIExample("peelgood step-wedge --ink crisp --cutoff 40 --dry-run", "Try a lower cutoff without printing"),

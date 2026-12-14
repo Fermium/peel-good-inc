@@ -41,7 +41,8 @@ public struct LabelSize: Hashable, Sendable, CustomStringConvertible {
 
     /// "4x6", or "100x150mm" for metric rolls.
     public var description: String {
-        isMetric ? "\(Self.millimetres(width))x\(Self.millimetres(height))mm" : "\(Self.format(width))x\(Self.format(height))"
+        if let tape = tapeMM { return "\(Self.format(tape.width))x\(Self.format(tape.length))mm" }
+        return isMetric ? "\(Self.millimetres(width))x\(Self.millimetres(height))mm" : "\(Self.format(width))x\(Self.format(height))"
     }
 
     /// The media keyword to hand CUPS: the printer's preset name, or a PWG custom size.

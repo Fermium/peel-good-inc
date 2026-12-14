@@ -41,7 +41,7 @@ final class JobFlowTests: XCTestCase {
         UserDefaults.standard.set(0, forKey: "historyDays")
         let sent = Sent()
         self.sent = sent
-        service = AppLabelService(store: store, sender: { file, _, _, copies in
+        service = AppLabelService(store: store, sender: { file, _, _, copies, _ in
             sent.add(file, copies)
             return "test-1"
         })
@@ -116,7 +116,7 @@ final class JobFlowTests: XCTestCase {
     func testARemoteFileGoesThroughTheRulesWithoutShowingAnything() async throws {
         UserDefaults.standard.set("ask", forKey: "newFilesAction")
         let sent = sent!
-        let sender: PrintJob.Sender = { file, _, _, copies in sent.add(file, copies); return "test-1" }
+        let sender: PrintJob.Sender = { file, _, _, copies, _ in sent.add(file, copies); return "test-1" }
         let delivery = Delivery(id: "a", name: "a.pdf", file: file, copies: nil, forced: false)
         let engine = RuleEngine(fileURL: nil)
 
