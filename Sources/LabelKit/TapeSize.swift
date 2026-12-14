@@ -9,7 +9,7 @@ extension LabelSize {
     /// A label `lengthMM` long, the feed at both ends included, on `tape`.
     public static func tape(_ tape: Brother.Tape, lengthMM: Double, dpi: Double) -> LabelSize {
         let length = min(max(lengthMM, Brother.lengthMM.lowerBound), Brother.lengthMM.upperBound)
-        let feed = 2 * Double(Brother.marginDots) / dpi
+        let feed = 2 * Brother.feedInches
         return LabelSize(width: Double(tape.printPins) / dpi, height: length / 25.4 - feed,
                          mediaName: "tape_\(format(tape.widthMM))x\(format(length))mm")
     }
@@ -35,7 +35,7 @@ extension LabelSize {
         } else if abs(h - tape.widthMM) < 0.6 {
             length = w
         } else if abs(size.width - printable) < 0.01 {
-            length = h + 2 * Double(Brother.marginDots) / dpi * 25.4
+            length = h + 2 * Brother.feedInches * 25.4
         } else {
             return nil
         }

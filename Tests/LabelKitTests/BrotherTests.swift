@@ -29,12 +29,16 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
 }
 
 @Suite struct BrotherGoldenTests {
-    @Test(arguments: BrotherGolden.cases.map(\.name))
-    func matchesPtouchByteForByte(_ name: String) throws {
-        let c = try #require(BrotherGolden.cases.first { $0.name == name })
-        let tape = try #require(Brother.Model.ptP750W.tape(widthMM: Double(c.tapeMM)))
+    /// ptouch's jobs, and PTouchKit's for the PT-P710BT (ptouch sends it ESC i A, which its manual says it lacks).
+    static let all = BrotherGolden.cases + BrotherGolden.ptouchKitCases + BrotherGolden.labelprinterkitCases
+
+    @Test(arguments: Self.all.map(\.name))
+    func matchesTheOracleByteForByte(_ name: String) throws {
+        let c = try #require(Self.all.first { $0.name == name })
+        let model = try #require(Brother.Model.named(c.model))
+        let tape = try #require(model.tape(widthMM: Double(c.tapeMM)))
         let cut = try #require(Brother.Cut(parsing: c.cut))
-        let job = [UInt8](Brother.job([pattern(lines: c.lines, pins: tape.printPins)], tape: tape, cut: cut, copies: c.copies))
+        let job = [UInt8](Brother.job([pattern(lines: c.lines, pins: tape.printPins)], tape: tape, model: model, cut: cut, copies: c.copies))
         let expected = bytes(hex: c.hex)
         #expect(job.count == expected.count)
         if let i = job.indices.first(where: { $0 < expected.count && job[$0] != expected[$0] }) {
@@ -297,7 +301,7 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(label.clip.isEmpty, "clipped \(label.clip)")
         let rows = lines([UInt8](Brother.job([label.bitmap], tape: tape)))
         // 50 mm of tape: the lines plus 14 dots of feed at each end.
-        #expect(rows.count + 2 * Brother.marginDots == Int((50 / 25.4 * 180).rounded()))
+        #expect(rows.count + 2 * Brother.Model.ptP750W.marginDots == Int((50 / 25.4 * 180).rounded()))
         func inked(_ r: [UInt8]) -> Bool { r.contains { $0 != 0 } }
         let first = try #require(rows.firstIndex(where: inked)), last = try #require(rows.lastIndex(where: inked))
         // Fit page shrinks the page a little to the printable 18 mm, so the bars sit near the ends, not cut off.
@@ -308,6 +312,34 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         let low = try #require(pins.min()), high = try #require(pins.max())
         #expect(abs(low - (127 - high)) <= 1, "pins \(low) to \(high)")
         #expect(low <= 12, "pins \(low) to \(high)")
+    }
+
+    /// Davide's test label printed without the gray ramp the preview showed: the tape pattern had none. Now it
+    /// carries one drawn as dots, so it prints as a ramp in Crisp, the test label's ink.
+    @Test func theTapeTestLabelPrintsAGrayRamp() throws {
+        let tape = try #require(Brother.Model.ptP750W.tape(widthMM: 24))
+        var o = LabelOptions()
+        o.size = .tape(tape, lengthMM: 50, dpi: 180)
+        o.dpi = 180
+        TestLabel.pattern.adjust(&o)
+        #expect(o.ink == .crisp)
+        let label = try LabelComposer.compose(TestLabel.pattern.page(size: o.size, title: "Brother PT-P750W, 24 × 50 mm tape"), o)
+        // As the tape reads: along it left to right, its top edge up.
+        let tapeView = label.bitmap.rotatedCounterClockwise()
+        let dotsPerMM = 180 / 25.4, height = Double(tapeView.height) / dotsPerMM
+        // The ramp is 4.2 to 7.2 mm above the bottom edge; read the middle millimetre.
+        let rows = Int(((height - 6.2) * dotsPerMM).rounded())...Int(((height - 5.2) * dotsPerMM).rounded())
+        let length = Double(tapeView.width) / dotsPerMM, cellMM = (length - 5) / 10
+        let coverage: [Double] = (0..<10).map { i in
+            let from = Int(((2.5 + cellMM * (Double(i) + 0.2)) * dotsPerMM).rounded())
+            let to = Int(((2.5 + cellMM * (Double(i) + 0.8)) * dotsPerMM).rounded())
+            var black = 0, all = 0
+            for y in rows { for x in from..<to { all += 1; if tapeView[x, y] < 128 { black += 1 } } }
+            return Double(black) / Double(all)
+        }
+        #expect(coverage.first! < 0.1 && coverage.last! > 0.9, "coverage \(coverage)")
+        #expect(zip(coverage, coverage.dropFirst()).allSatisfy { $0 <= $1 + 0.02 }, "coverage \(coverage)")
+        #expect(coverage.filter { (0.1...0.9).contains($0) }.count >= 6, "coverage \(coverage)")
     }
 
     @Test func theTapeTestLabelKeepsItsBorder() throws {
@@ -336,5 +368,75 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(r.width == 3 && r.height == 2)
         // The right column becomes the top row, the top row the left column.
         #expect(r.pixels == [2, 4, 6, 1, 3, 5])
+    }
+}
+
+@Suite struct BrotherModelTests {
+    @Test func findsModelsByProductIDAndName() {
+        #expect(Brother.Model.usb(product: 0x2060)?.name == "PT-E550W")
+        #expect(Brother.Model.usb(product: 0x20AF)?.name == "PT-P710BT")
+        #expect(Brother.Model.usb(product: 0x2085)?.name == "PT-P900W")
+        #expect(Brother.Model.usb(product: 0x20C7)?.name == "PT-P910BT")
+        #expect(Brother.Model.usb(product: 0x2061)?.dialect == .labelprinterkit)
+        #expect(Brother.Model.editorLite(product: 0x2064)?.name == "PT-P700")
+        #expect(Brother.Model.usb(product: 0x205E)?.halfCut == false)
+        #expect(Brother.Model.usb(product: 0x205F)?.name == "PT-E500")
+        // The longest name wins: PT-P900W isn't PT-P900.
+        #expect(Brother.Model.named("Brother PT-P900W")?.name == "PT-P900W")
+        #expect(Brother.Model.named("MFG:Brother;CMD:PJL;MDL:PT-P900;")?.name == "PT-P900")
+        #expect(Brother.Model.named("Brother PT-P750W")?.tested == true)
+        #expect(Brother.Model.all.filter(\.tested).map(\.name) == ["PT-P750W"])
+    }
+
+    @Test func theP900SeriesUsesItsOwnHead() throws {
+        let model = Brother.Model.ptP900W
+        #expect(model.marginDots == 28)
+        let tape = try #require(model.tape(widthMM: 36))
+        #expect(tape.printPins == 454)
+        let size = LabelSize.tape(tape, lengthMM: 50, dpi: model.dpi)
+        #expect(Int((size.width * model.dpi).rounded()) == 454)
+        #expect(size.description == "36x50mm")
+        // The same 2 mm of feed at each end as on the 180 dpi models.
+        #expect(Int((size.height * model.dpi).rounded()) + 2 * model.marginDots == Int((50 / 25.4 * model.dpi).rounded()))
+        // 70 bytes a raster line.
+        let page = GrayBitmap(width: 454, height: 1, pixels: [UInt8](repeating: 0, count: 454))
+        let job = [UInt8](Brother.job([page], tape: tape, model: model))
+        let g = try #require(job.firstIndex(of: 0x47))
+        var line: [UInt8] = [], i = g + 3
+        while i < g + 3 + Int(job[g + 1]) {
+            let h = Int8(bitPattern: job[i])
+            if h >= 0 { line += job[(i + 1)...(i + 1 + Int(h))]; i += Int(h) + 2 } else { line += Array(repeating: job[i + 1], count: 1 - Int(h)); i += 2 }
+        }
+        #expect(line.count == 70)
+    }
+
+    @Test func theP710BTNeverHalfCuts() throws {
+        let tape = try #require(Brother.Model.ptP710BT.tape(widthMM: 12))
+        let page = GrayBitmap(width: 70, height: 2, pixels: [UInt8](repeating: 255, count: 140))
+        let job = [UInt8](Brother.job([page], tape: tape, model: .ptP710BT, cut: .half))
+        let k = try #require(job.indices.first { job[$0] == 0x1B && job[$0 + 1] == 0x69 && job[$0 + 2] == 0x4B })
+        #expect(job[k + 3] & 0x04 == 0)
+        #expect(!job.indices.contains { job[$0] == 0x1B && job[$0 + 1] == 0x69 && job[$0 + 2] == 0x41 })
+    }
+}
+
+@Suite struct PrinterJobQueueTests {
+    /// Two jobs for one printer on the network go one after the other, Zebra or Brother: they share the lock.
+    @Test func jobsForOneAddressWaitTheirTurn() async throws {
+        final class Log: @unchecked Sendable { var inside = 0, most = 0; let lock = NSLock() }
+        let log = Log()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<3 {
+                group.addTask {
+                    _ = try? Zebra.holding(.network("192.0.2.9")) { _ in
+                        log.lock.withLock { log.inside += 1; log.most = max(log.most, log.inside) }
+                        Thread.sleep(forTimeInterval: 0.1)
+                        log.lock.withLock { log.inside -= 1 }
+                    }
+                }
+            }
+        }
+        #expect(log.most == 1)
+        #expect(Zebra.networkJob("Printer.local") === Zebra.networkJob("printer.local"))
     }
 }

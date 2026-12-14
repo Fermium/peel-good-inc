@@ -39,6 +39,18 @@ final class PeelGoodHandler: APIHandler {
                 return .json(service.printers())
             case "listSizes":
                 return .json(try service.sizes(printer: params["name"] ?? ""))
+            case "addBrotherPrinter":
+                guard let c = APIController.shared.configurator else { return notReady }
+                let body = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any]
+                guard let target = body?["target"] as? String else {
+                    throw APIError.badRequest("Send JSON like {\"target\": \"usb\"} or the printer's address.", code: "invalid_target")
+                }
+                let added = try await c.addBrother(target)
+                return APIReply(status: 200, headers: [("Content-Type", "application/json")],
+                                body: Data(AppConfigurator.json(added).utf8))
+            case "removeBrotherPrinter":
+                guard let c = APIController.shared.configurator else { return notReady }
+                return .json(["message": try c.removeBrother(params["name"] ?? "")])
             case "print":
                 let input = try await APIInput.parse(r)
                 var job: APIJob?

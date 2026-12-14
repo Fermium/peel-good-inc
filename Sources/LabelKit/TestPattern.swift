@@ -10,9 +10,14 @@ public enum TestPattern {
     /// a Data Matrix and a title. Shows offset (border distance per edge), scale (ruler) and scan quality
     /// for each kind of code.
     /// A tape label, drawn along the tape and turned onto the label as it prints so it reads with the tape:
-    /// a border 1 mm in, the title, and a ruler with mm ticks along the length. With `gray`, a 0 to 100 % ramp
+    /// a border 1 mm in, the title, and a ruler with mm ticks along the length. `ramp` adds 0 to 100 % gray
     /// under the title, for the step wedge and the ink sample.
-    public static func tape(size: LabelSize, title: String, gray: Bool = false) -> SourcePage {
+    public enum Ramp: Sendable { case none, smooth, dots }
+
+    /// The 4 × 4 ordered dither: a cell is black where its threshold is below the gray's darkness.
+    static let bayer: [[Double]] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map { $0.map { ($0 + 0.5) / 16 } }
+
+    public static func tape(size: LabelSize, title: String, ramp: Ramp = .none) -> SourcePage {
         let page = CGRect(origin: .zero, size: size.points)
         // Along the tape: as long as the label is high, as wide as it is wide.
         let r = CGRect(x: 0, y: 0, width: page.height, height: page.width)
@@ -42,17 +47,41 @@ public enum TestPattern {
             let parts = title.components(separatedBy: ", ")
             let titleY = r.maxY - 1.8 * mm - CTFontGetAscent(font)
             text(parts[0], font, at: CGPoint(x: 2.5 * mm, y: titleY), maxWidth: r.width - 5 * mm)
+            var textBottom = titleY - CTFontGetDescent(font)
             if parts.count > 1 {
                 let second = CTFontCreateUIFontForLanguage(.system, min(6.5, r.height * 0.2), nil)!
-                text(parts.dropFirst().joined(separator: ", "), second,
-                     at: CGPoint(x: 2.5 * mm, y: titleY - CTFontGetDescent(font) - CTFontGetAscent(second) - 0.6 * mm), maxWidth: r.width - 5 * mm)
+                let y = titleY - CTFontGetDescent(font) - CTFontGetAscent(second) - 0.6 * mm
+                text(parts.dropFirst().joined(separator: ", "), second, at: CGPoint(x: 2.5 * mm, y: y), maxWidth: r.width - 5 * mm)
+                textBottom = y - CTFontGetDescent(second)
             }
-            if gray {
-                let steps = 10, band = CGRect(x: 2.5 * mm, y: r.midY - 1.5 * mm, width: r.width - 5 * mm, height: 2.5 * mm)
+            // The ramp between the text and the ruler (its numbers reach about 3.5 mm up), when there's room.
+            let rampTop = textBottom - 0.6 * mm, rampBottom = 4.2 * mm
+            if ramp != .none, rampTop - rampBottom >= 1 * mm {
+                let band = CGRect(x: 2.5 * mm, y: rampBottom, width: r.width - 5 * mm, height: min(rampTop - rampBottom, 3 * mm))
+                let steps = 10
                 for i in 0..<steps {
-                    ctx.setFillColor(gray: 1 - CGFloat(i) / CGFloat(steps - 1), alpha: 1)
-                    ctx.fill(CGRect(x: band.minX + band.width * CGFloat(i) / CGFloat(steps), y: band.minY,
-                                    width: band.width / CGFloat(steps), height: band.height))
+                    let darkness = CGFloat(i) / CGFloat(steps - 1)
+                    let cell = CGRect(x: band.minX + band.width * CGFloat(i) / CGFloat(steps), y: band.minY,
+                                      width: band.width / CGFloat(steps), height: band.height)
+                    if ramp == .smooth {
+                        ctx.setFillColor(gray: 1 - darkness, alpha: 1)
+                        ctx.fill(cell)
+                    } else {
+                        // Dithered here, in 180 dpi dots, so it prints as a ramp whatever the ink: Crisp would turn
+                        // smooth gray into black and white halves.
+                        let dot: CGFloat = 72 / 180
+                        ctx.setFillColor(gray: 0, alpha: 1)
+                        var y = (cell.minY / dot).rounded(.up) * dot
+                        while y + dot <= cell.maxY + 0.001 {
+                            var x = (cell.minX / dot).rounded(.up) * dot
+                            while x + dot <= cell.maxX + 0.001 {
+                                let i = Int((x / dot).rounded()) % 4, j = Int((y / dot).rounded()) % 4
+                                if Double(darkness) > bayer[j][i] { ctx.fill(CGRect(x: x, y: y, width: dot, height: dot)) }
+                                x += dot
+                            }
+                            y += dot
+                        }
+                    }
                 }
                 ctx.setFillColor(gray: 0, alpha: 1)
             }

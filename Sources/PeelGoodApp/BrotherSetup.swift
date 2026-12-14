@@ -45,7 +45,9 @@ enum BrotherSetup {
             defer { offering.remove(id) }
             let alert = NSAlert()
             alert.messageText = "Found \(profile.displayName) on USB"
-            alert.informativeText = "Add it to Peel Good Inc. to print labels on its tape\nYou can turn off this search in Settings › General"
+            alert.informativeText = "Add it to Peel Good Inc. to print labels on its tape\n"
+                + (profile.modelInfo?.tested == false ? "Not yet tested on this model\n" : "")
+                + "You can turn off this search in Settings › General"
             alert.addButton(withTitle: "Add")
             alert.addButton(withTitle: "Not Now")
             alert.addButton(withTitle: "Ignore This Printer")

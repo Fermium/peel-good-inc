@@ -13,6 +13,69 @@ body:
 {
   "components" : {
     "schemas" : {
+      "BrotherPrinter" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "host" : {
+            "description" : "Address or host name, once added on the network.",
+            "type" : "string"
+          },
+          "model" : {
+            "description" : "PT-P750W and so on.",
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Name to address the printer by.",
+            "type" : "string"
+          },
+          "prefers" : {
+            "description" : "Connection tried first.",
+            "enum" : [
+              "usb",
+              "network"
+            ],
+            "type" : "string"
+          },
+          "serial" : {
+            "type" : "string"
+          },
+          "tape" : {
+            "description" : "Loaded tape, as last reported.",
+            "type" : "string"
+          },
+          "tested" : {
+            "description" : "Someone has printed on this model with Peel Good.",
+            "type" : "boolean"
+          },
+          "usb" : {
+            "description" : "USB serial number, once seen on USB.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name",
+          "displayName",
+          "model",
+          "serial",
+          "prefers",
+          "tested"
+        ],
+        "type" : "object"
+      },
+      "BrotherTarget" : {
+        "properties" : {
+          "target" : {
+            "description" : "usb, usb/ID, or an address or host name.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "target"
+        ],
+        "type" : "object"
+      },
       "Clip" : {
         "description" : "How far the page runs off each edge of the label, in mm, as the label prints. Absent when nothing is clipped.",
         "properties" : {
@@ -385,6 +448,17 @@ body:
           "width",
           "height",
           "png"
+        ],
+        "type" : "object"
+      },
+      "Message" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "message"
         ],
         "type" : "object"
       },
@@ -1858,6 +1932,218 @@ body:
           "Printers"
         ]
       }
+    },
+    "/v1/printers/brother" : {
+      "post" : {
+        "description" : "Adds a Brother P-touch tape printer, as Settings > Printers > Add Brother Printer does. target is usb for the one on USB (usb/ID for one of several), or its address or host name. Peel Good asks the printer its model, serial and tape; a printer added over USB and again by address is one printer with both connections. Nothing prints.",
+        "operationId" : "addBrotherPrinter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "example" : {
+                "target" : "usb"
+              },
+              "schema" : {
+                "$ref" : "#/components/schemas/BrotherTarget"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "displayName" : "Brother PT-P750W",
+                  "host" : "192.168.1.60",
+                  "model" : "PT-P750W",
+                  "name" : "Brother_D5G936714",
+                  "prefers" : "usb",
+                  "serial" : "D5G936714",
+                  "tape" : "24 mm black on white",
+                  "tested" : true,
+                  "usb" : "000D5G936714"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/BrotherPrinter"
+                }
+              }
+            },
+            "description" : "The printer as Peel Good remembers it."
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "No target, or several Brothers on USB."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Missing or wrong token."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Request from a browser or another host."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "No Brother printer on USB."
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "The printer didn't answer, or Editor Lite is on."
+          }
+        },
+        "summary" : "Add a Brother printer",
+        "tags" : [
+          "Printers"
+        ]
+      }
+    },
+    "/v1/printers/brother/{name}" : {
+      "delete" : {
+        "description" : "Forgets a Brother printer added to Peel Good, with its settings here. The printer isn't changed.",
+        "operationId" : "removeBrotherPrinter",
+        "parameters" : [
+          {
+            "description" : "Name, display name or serial number.",
+            "example" : "Brother_D5G936714",
+            "in" : "path",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "description" : "Name, display name or serial number.",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "Removed Brother PT-P750W (Brother_D5G936714). The printer isn't changed."
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Message"
+                }
+              }
+            },
+            "description" : "Removed."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Missing or wrong token."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Request from a browser or another host."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "No such Brother printer."
+          }
+        },
+        "summary" : "Remove a Brother printer",
+        "tags" : [
+          "Printers"
+        ]
+      }
     }
   },
   "security" : [
@@ -1888,4 +2174,4 @@ body:
   ]
 }
 (trailing newline)
-body-sha256: a8c54995e9501b61ea6ca90ada46e1aa715a7b1c9821e7ebb892ca91ebd3cbb9
+body-sha256: e22448c414660e3cb5b725e75650827725d994e91c9d1276c7bb9c3f2963226f

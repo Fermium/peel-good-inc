@@ -102,7 +102,13 @@ extension Zebra {
     /// Runs a whole print on one connection. On USB this keeps the printer open from the first byte
     /// until `body` returns: other apps wait, jobs from this app queue, and the Mac stays awake.
     public static func holding<T>(_ link: Link, _ body: (any Channel) throws -> T) throws -> T {
-        guard case .usb(let id) = link else { return try body(link) }
+        guard case .usb(let id) = link else {
+            // On the network the printer takes one connection at a time too: this app's jobs wait their turn.
+            let lock = networkJob(link.host ?? "")
+            lock.lock()
+            defer { lock.unlock() }
+            return try body(link)
+        }
         let port = USBPort.named(id)
         port.job.lock()
         defer { port.job.unlock() }
@@ -115,6 +121,20 @@ extension Zebra {
             // A job cut off earlier leaves half a format, which would swallow the start of this one.
             if let s = try? status(port), s.partialFormat { try? port.write("~JX") }
             return try body(port)
+        }
+    }
+
+    private static let networkJobs = Mutex<[String: NSLock]>([:])
+
+    /// The lock a whole print holds for a printer on the network, by address: the network side of the queue the
+    /// USB port's `job` lock keeps. Zebras and Brothers share it, so jobs for one printer go one after the other.
+    static func networkJob(_ host: String) -> NSLock {
+        networkJobs.withLock { locks in
+            let key = host.lowercased()
+            if let lock = locks[key] { return lock }
+            let lock = NSLock()
+            locks[key] = lock
+            return lock
         }
     }
 

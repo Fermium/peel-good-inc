@@ -93,6 +93,23 @@ enum PeelGoodAPI {
             Field("printSpeed", .integer("Zebra only, when set: print speed for Peel Good's labels, in/s (^PR).",
                                          min: Limits.printSpeed.lowerBound, max: Limits.printSpeed.upperBound)),
         ])),
+        ("BrotherTarget", .object([
+            Field("target", .string("usb, usb/ID, or an address or host name."), required: true),
+        ])),
+        ("BrotherPrinter", .object([
+            Field("name", .string("Name to address the printer by."), required: true),
+            Field("displayName", .string(), required: true),
+            Field("model", .string("PT-P750W and so on."), required: true),
+            Field("serial", .string(), required: true),
+            Field("usb", .string("USB serial number, once seen on USB.")),
+            Field("host", .string("Address or host name, once added on the network.")),
+            Field("prefers", .string("Connection tried first.", values: ["usb", "network"]), required: true),
+            Field("tape", .string("Loaded tape, as last reported.")),
+            Field("tested", .boolean("Someone has printed on this model with Peel Good."), required: true),
+        ])),
+        ("Message", .object([
+            Field("message", .string(), required: true),
+        ])),
         ("Clip", .object([
             Field("left", .number("mm"), required: true),
             Field("right", .number("mm"), required: true),
@@ -202,6 +219,11 @@ enum PeelGoodAPI {
         static let healthValue = APIHealth(status: "ok", version: "0.1", http: true, mcp: true, port: APISettings.defaultPort)
         static let errorValue = APIErrorBody(error: .init(code: "printer_not_found", message: "Printer Zebra not found."))
 
+        static let brotherTarget: JSONValue = ["target": "usb"]
+        static let brother: JSONValue = ["name": "Brother_D5G936714", "displayName": "Brother PT-P750W", "model": "PT-P750W",
+                                         "serial": "D5G936714", "usb": "000D5G936714", "host": "192.168.1.60", "prefers": "usb",
+                                         "tape": "24 mm black on white", "tested": true]
+        static let removed: JSONValue = ["message": "Removed Brother PT-P750W (Brother_D5G936714). The printer isn't changed."]
         static let printer = json(printerValue)
         static let size = json(sizeValue)
         static let health = json(healthValue)
@@ -258,6 +280,17 @@ enum PeelGoodAPI {
                  parameters: [param(name: "name", location: .path, required: true,
                                         schema: .string("Queue name or display name."), example: "MUNBYN_ITPP941AP")],
                  responses: [ok("Sizes.", .array(.ref("Size")), .array([Example.size])), error(404, "No such printer.")] + common),
+        sample(verb: .post, path: "/v1/printers/brother", operationID: "addBrotherPrinter", tag: "Printers", summary: "Add a Brother printer",
+                 detail: "Adds a Brother P-touch tape printer, as Settings > Printers > Add Brother Printer does. target is usb for the one on USB (usb/ID for one of several), or its address or host name. Peel Good asks the printer its model, serial and tape; a printer added over USB and again by address is one printer with both connections. Nothing prints.",
+                 body: [json(.ref("BrotherTarget"), Example.brotherTarget)], bodyRequired: true,
+                 responses: [ok("The printer as Peel Good remembers it.", .ref("BrotherPrinter"), Example.brother),
+                             error(400, "No target, or several Brothers on USB."), error(404, "No Brother printer on USB."),
+                             error(422, "The printer didn't answer, or Editor Lite is on.")] + common),
+        sample(verb: .delete, path: "/v1/printers/brother/{name}", operationID: "removeBrotherPrinter", tag: "Printers", summary: "Remove a Brother printer",
+                 detail: "Forgets a Brother printer added to Peel Good, with its settings here. The printer isn't changed.",
+                 parameters: [param(name: "name", location: .path, required: true,
+                                    schema: .string("Name, display name or serial number."), example: "Brother_D5G936714")],
+                 responses: [ok("Removed.", .ref("Message"), Example.removed), error(404, "No such Brother printer.")] + common),
         sample(verb: .post, path: "/v1/print", operationID: "print", tag: "Printing", summary: "Print a file",
                  detail: "Prints files sent with the request, as multipart form data or as the raw body. Every page of every file prints. It goes through the rules (How it arrives: From another app) and the popover like a dropped file: the countdown can be cancelled, and when Before printing is Show preview, or a rule shows the preview or asks, it waits for Print. The reply comes when the job ends, or after 120 seconds with status waiting. Files on this Mac, the clipboard and reprinting aren't available over HTTP.",
                  parameters: optionParameters,

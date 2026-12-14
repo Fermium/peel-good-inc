@@ -130,6 +130,12 @@ extension Brother {
         public var model: Model?
         /// Editor Lite is on: it shows up as a USB drive and can't print until it's off.
         public var editorLite: Bool
+
+        public init(id: String, model: Model?, editorLite: Bool) {
+            self.id = id
+            self.model = model
+            self.editorLite = editorLite
+        }
     }
 
     /// The Brothers on USB in printer mode, and those stuck in Editor Lite mode.
@@ -247,6 +253,10 @@ extension Brother {
                 return "\(labels) label\(labels == 1 ? "" : "s") printed on \(model.displayName) over USB"
             }
         case .network(let host):
+            // Jobs for this printer wait their turn, as on USB (the same queue Zebras use).
+            let lock = Zebra.networkJob(host)
+            lock.lock()
+            defer { lock.unlock() }
             let before = try? SNMP.get([OID.status, OID.labelCounter], from: host, timeout: 3)
             if let bytes = before?[OID.status]?.bytes, let s = Status(bytes) { try check(s, tape: tape, model: model, on: host) }
             try Zebra.write(job, to: host, timeout: 10)
