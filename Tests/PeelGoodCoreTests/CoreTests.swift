@@ -527,4 +527,18 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(s.zebraPrinters.isEmpty)
         XCTAssertNil(s.string(SettingsKey.zebraPrinters.rawValue))
     }
+
+    /// "18mm" on a tape printer: the tape alone, each label as long as its page (#39). Elsewhere it isn't a size.
+    func testATapeWidthAloneTakesTheLengthFromEachPage() throws {
+        let brother = Brother.Profile(serial: "D5G936714", model: "PT-P750W", host: "192.168.1.60",
+                                      tape: Brother.Model.ptP750W.tape(widthMM: 18)).printer()
+        let o = try OptionOverrides(size: "18mm").apply(to: LabelOptions(), on: brother)
+        XCTAssertTrue(o.tapeLengthFromPage)
+        XCTAssertEqual(o.size.tapeMM?.width, 18)
+        XCTAssertFalse(try OptionOverrides(size: "18x85.8mm").apply(to: o, on: brother).tapeLengthFromPage)
+        XCTAssertThrowsError(try OptionOverrides(size: "18mm").apply(to: LabelOptions(), on: Self.label))
+        XCTAssertThrowsError(try OptionOverrides(size: "9mm").apply(to: LabelOptions(), on: brother), "9 mm tape isn't loaded")
+        XCTAssertNil(OptionOverrides.tapeWidth("4x6"))
+        XCTAssertEqual(OptionOverrides.tapeWidth("3.5mm"), 3.5)
+    }
 }

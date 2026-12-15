@@ -11,14 +11,14 @@ public enum LabelWriter {
         }
     }
 
-    /// One PDF page per label, each the exact label size, holding the 1-bit image edge to edge.
+    /// One PDF page per label, each the exact label size (a tape label's own length), holding the 1-bit image edge to edge.
     public static func writePDF(_ labels: [ComposedLabel], size: LabelSize, to url: URL) throws {
         var media = CGRect(origin: .zero, size: size.points)
         guard let pdf = CGContext(url as CFURL, mediaBox: &media, nil) else { throw WriteError.cannotCreate(url) }
         for label in labels {
-            pdf.beginPDFPage(nil)
+            let page = beginPage(pdf, label, size)
             pdf.interpolationQuality = .none
-            if let image = label.bitmap.oneBitImage() { pdf.draw(image, in: media) }
+            if let image = label.bitmap.oneBitImage() { pdf.draw(image, in: page) }
             pdf.endPDFPage()
         }
         pdf.closePDF()
@@ -29,7 +29,7 @@ public enum LabelWriter {
         var media = CGRect(origin: .zero, size: size.points)
         guard let pdf = CGContext(url as CFURL, mediaBox: &media, nil) else { throw WriteError.cannotCreate(url) }
         for label in labels {
-            pdf.beginPDFPage(nil)
+            beginPage(pdf, label, size)
             pdf.saveGState()
             label.placement.apply(to: pdf)
             label.page.draw(in: pdf)
@@ -37,6 +37,20 @@ public enum LabelWriter {
             pdf.endPDFPage()
         }
         pdf.closePDF()
+    }
+
+    /// Starts a page the label's own size: `size`, or a tape label's own length (`TapeFit`, `tapeLengthFromPage`).
+    @discardableResult
+    static func beginPage(_ pdf: CGContext, _ label: ComposedLabel, _ size: LabelSize) -> CGRect {
+        var box = CGRect(origin: .zero, size: size.points)
+        if label.size.tapeMM != nil {
+            // A whole number of dots along the tape, so the page comes back dot for dot (`LabelRaster`).
+            let points = label.size.points, b = label.bitmap
+            box.size = CGSize(width: points.width, height: b.width > 0 ? CGFloat(b.height) * points.width / CGFloat(b.width) : points.height)
+        }
+        let data = Data(bytes: &box, count: MemoryLayout<CGRect>.size)
+        pdf.beginPDFPage([kCGPDFContextMediaBox as String: data] as CFDictionary)
+        return box
     }
 
     public static func writePNG(_ label: ComposedLabel, to url: URL) throws {
@@ -124,13 +138,15 @@ public enum LabelPrint {
 
     /// A tape printer's job for a label PDF: rendered at the resolution the labels were composed at, every label
     /// `copies` times in one job.
-    public static func tapeJob(file: URL, printer: PrinterInfo, size: LabelSize, copies: Int, cut: Brother.Cut) throws -> (data: Data, labels: Int, tape: Brother.Tape) {
+    public static func tapeJob(file: URL, printer: PrinterInfo, size: LabelSize, copies: Int, cut: Brother.Cut) throws -> (data: Data, labels: Int, tape: Brother.Tape, longestMM: Double) {
         guard let width = size.tapeMM?.width, let model = Brother.Model.named(printer.makeAndModel) ?? Brother.Model.all.first,
               let tape = model.tape(widthMM: width) else {
             throw Failed(description: "\(size.primary) isn't a size on tape\nChoose a size on the loaded tape")
         }
         let bitmaps = try LabelRaster.bitmaps(pdf: file, dpi: printer.dpi ?? model.dpi)
-        return (Brother.job(bitmaps, tape: tape, model: model, cut: cut, copies: copies), bitmaps.count * max(1, copies), tape)
+        // Labels may differ in length (`LabelOptions.tapeLengthFromPage`, `TapeFit`).
+        let longest = Double(bitmaps.map(\.height).max() ?? 0) / (printer.dpi ?? model.dpi) * 25.4 + 2 * Brother.feedInches * 25.4
+        return (Brother.job(bitmaps, tape: tape, model: model, cut: cut, copies: copies), bitmaps.count * max(1, copies), tape, longest)
     }
 
     static func sendTape(file: URL, printer: PrinterInfo, size: LabelSize, copies: Int, cut: Brother.Cut) throws -> String {
@@ -138,7 +154,7 @@ public enum LabelPrint {
         let model = Brother.Model.named(printer.makeAndModel) ?? .ptP750W
         do {
             let link = try Brother.route(printer.brotherLinks)
-            return try Brother.print(job.data, labels: job.labels, lengthMM: size.tapeMM?.length ?? 50, tape: job.tape, model: model, on: link)
+            return try Brother.print(job.data, labels: job.labels, lengthMM: max(job.longestMM, size.tapeMM?.length ?? 50), tape: job.tape, model: model, on: link)
         } catch let e as Brother.Failed {
             throw Failed(description: e.description)
         } catch let e as SNMP.Failed {

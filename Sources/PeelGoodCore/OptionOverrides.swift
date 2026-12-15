@@ -68,7 +68,18 @@ public struct OptionOverrides: Sendable, Equatable {
     /// The overrides on top of `base`. With a printer, a size it can't take is an error.
     public func apply(to base: LabelOptions, on printer: PrinterInfo?) throws -> LabelOptions {
         var o = base
-        if let size { o.size = try Self.size(size, on: printer) }
+        if let size {
+            if let width = Self.tapeWidth(size) {
+                o.size = try Self.size("\(LabelSize.format(width))x\(LabelSize.format(Brother.defaultLengthMM))mm", on: printer)
+                guard o.size.tapeMM != nil else {
+                    throw OptionError(code: "invalid_size", message: "Size \(size) gives only a width, which only tape printers take. Use a size like 4x6 or 100x150mm.")
+                }
+                o.tapeLengthFromPage = true
+            } else {
+                o.size = try Self.size(size, on: printer)
+                o.tapeLengthFromPage = false
+            }
+        }
         if let fit { o.fit = try Self.fit(fit) }
         if let ink { o.ink = try Self.ink(ink) }
         if let crop { o.crop = try Self.choice(crop, "crop", CropMode.self) }
@@ -100,6 +111,13 @@ public struct OptionOverrides: Sendable, Equatable {
                               isUnsupported: true)
         }
         return size
+    }
+
+    /// "18mm": a tape width alone, for labels as long as their pages (`LabelOptions.tapeLengthFromPage`).
+    public static func tapeWidth(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard t.hasSuffix("mm"), let w = Double(t.dropLast(2)), w > 0, w <= 36 else { return nil }
+        return w
     }
 
     public static func fit(_ text: String) throws -> FitMode {
