@@ -1,3 +1,11 @@
+## 0.9.2
+
+- Tape label files from Millet's label editor print with their own tape width, cut and ink, with no options typed
+- Options you type win over a file's settings, and a file's settings win over rules; turn them off with the Settings from file chip or `--no-file-settings`
+- A file for tape that isn't loaded is refused with the tape to load, and never goes to another printer
+- `peelgood info` shows the print settings a PDF, SVG or PNG carries
+- Brother tape can be left uncut: `--cut none`, or Don't cut in the printer's and rule's settings
+
 ## 0.9.1
 
 - Brother tape labels print inside the printable band

@@ -23,7 +23,7 @@ jobs:
     if: github.event.pull_request.draft != true
     uses: Fermium/fermium-kit/.github/workflows/mac-ci.yml@v0.4.5
     with:
-      kit-ref: v0.4.4
+      kit-ref: v0.4.5
     secrets: inherit
     permissions:
       contents: read
