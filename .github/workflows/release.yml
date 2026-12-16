@@ -9,7 +9,7 @@ jobs:
   release:
     uses: Fermium/fermium-kit/.github/workflows/mac-release.yml@v0.4.5
     with:
-      kit-ref: v0.4.4
+      kit-ref: v0.4.5
       formula: peelgood
       stamp-plist: false
       swiftpm-cache: true
