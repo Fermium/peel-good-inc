@@ -329,7 +329,7 @@ final class AppConfigurator {
         if let v = o["cut"], !(v is NSNull) {
             let text = try Self.string(v, "cut")
             guard let cut = Brother.Cut(parsing: text) else {
-                throw APIError.badRequest("cut must be full, half or chain.", code: "invalid_rule")
+                throw APIError.badRequest("cut must be full, half, chain or none.", code: "invalid_rule")
             }
             o["cut"] = cut.rawValue
         }

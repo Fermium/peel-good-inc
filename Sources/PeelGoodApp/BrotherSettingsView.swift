@@ -164,6 +164,7 @@ extension Brother.Cut {
         case .full: "Every label comes out cut off on its own"
         case .half: "Labels stay on one strip with peel lines between them, and the strip is cut off after the last one"
         case .chain: "Every label is cut off except the last, which stays in the printer and is cut off when the next job starts, so the next job doesn't waste blank tape first"
+        case .noCut: "Labels come out as one strip with no cuts, to cut by hand"
         }
     }
 }

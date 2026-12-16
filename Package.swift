@@ -35,7 +35,7 @@ let package = Package(
         ]),
         .executableTarget(name: "peel-good-mcp", dependencies: ["PeelGoodShared"]),
         .testTarget(name: "LabelKitTests", dependencies: ["LabelKit", "CCups"], exclude: ["Oracle"]),
-        .testTarget(name: "PeelGoodCoreTests", dependencies: ["PeelGoodCore", "LabelKit", "PeelGoodShared"]),
+        .testTarget(name: "PeelGoodCoreTests", dependencies: ["PeelGoodCore", "LabelKit", "PeelGoodShared"], exclude: ["Fixtures"]),
         .target(name: "RemoteTestSupport", dependencies: ["PeelGoodRemote"], path: "Tests/RemoteTestSupport"),
         .testTarget(name: "PeelGoodRemoteTests", dependencies: ["PeelGoodRemote", "RemoteTestSupport"]),
         .testTarget(name: "PeelGoodCLITests", dependencies: ["PeelGoodCLI", "LabelKit", "PeelGoodCore"]),

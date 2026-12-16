@@ -34,6 +34,7 @@ func run() throws -> ExitCode {
     case "preview": return try LabelRun(ctx: ctx, kind: .preview).run()
     case "test-label": return try LabelRun(ctx: ctx, kind: .testLabel).run()
     case "step-wedge": return try LabelRun(ctx: ctx, kind: .stepWedge).run()
+    case "info": return try showFileSettings(ctx)
     case "printers": return try listPrinters(ctx)
     case "sizes": return try listSizes(ctx)
     case "add-brother": return try BrotherCommand(ctx: ctx).add(inv.arguments[0])

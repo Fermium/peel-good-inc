@@ -169,14 +169,20 @@ public enum Brother {
         /// Each label is cut off, but the last one stays in the printer until the next job, which saves the
         /// blank tape a job starts with.
         case chain
+        /// No cut at all, full or half: the labels come out as one strip, fed past the cutter, to cut by hand.
+        case noCut = "none"
 
         public static let `default` = Cut.half
+
+        /// The printer cuts each label off on its own (`ESC i M` bit 6).
+        var autoCuts: Bool { self == .full || self == .chain }
 
         public var title: String {
             switch self {
             case .full: "Cut each label off"
             case .half: "Keep labels on one strip"
             case .chain: "Leave the last label in the printer"
+            case .noCut: "Don't cut"
             }
         }
 
@@ -187,6 +193,7 @@ public enum Brother {
             case "full", "cut", "auto", "autocut", "auto-cut", "full-cut": self = .full
             case "half", "half-cut", "halfcut": self = .half
             case "chain", "chain-print", "chained": self = .chain
+            case "none", "no", "no-cut", "nocut", "off": self = .noCut
             default: return nil
             }
         }
@@ -305,7 +312,7 @@ public enum Brother {
             out += [0x1B, 0x69, 0x7A, 0x86, 0x00, tape.statusWidth, 0x00]
             out += withUnsafeBytes(of: UInt32(lines).littleEndian) { Array($0) }
             out += [0x00, 0x00]
-            let autoCut = cut != .half
+            let autoCut = cut.autoCuts
             out += [0x1B, 0x69, 0x4D, autoCut ? 0x40 : 0x00]
             if autoCut && model.pageNumberCuts { out += [0x1B, 0x69, 0x41, 0x01] }
             var advanced: UInt8 = cut == .chain ? 0 : 0x08
@@ -347,7 +354,7 @@ public enum Brother {
     static func labelprinterkitJob(_ pages: [GrayBitmap], tape: Tape, model: Model, cut: Cut) -> Data {
         var out = Data(repeating: 0, count: 100)
         out += [0x1B, 0x40]
-        let autoCut = true
+        let autoCut = cut != .noCut
         // Nine parameters, one fewer than the manual's ten, exactly as labelprinterkit sends them.
         let info: [UInt8] = [0x1B, 0x69, 0x7A, 0x86, 0x01, tape.statusWidth, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
         var advanced: UInt8 = cut == .chain ? 0 : 0x08

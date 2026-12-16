@@ -25,13 +25,18 @@ final class PrintJob: ObservableObject {
     @Published var printer: PrinterInfo
 
     let files: [URL]
-    let reviewFirst: Bool
+    private(set) var reviewFirst: Bool
     /// Seconds to wait (cancellable) before printing; 0 prints as soon as the labels are ready.
     let countdownSeconds: Double
     /// Copies of the whole set of labels.
     var copies = 1
     /// Notes from the matching rule (e.g. the printer can't take its size), shown with the warnings.
     var notes: [String] = []
+    /// The print settings saved in the files, when the plan used them: the "Settings from file" chip.
+    var fileSettings: FileSettings?
+    var optionsWithFile: LabelOptions?
+    var optionsWithoutFile: LabelOptions?
+    @Published private(set) var usesFileSettings = true
     var onFinish: () -> Void = {}
     /// Called with the saved PDF once the printer has accepted the job.
     var onSent: (URL) -> Void = { _ in }
@@ -105,6 +110,16 @@ final class PrintJob: ObservableObject {
         }
     }
 
+    /// Turns the files' print settings off or back on, and waits for Print with the labels made again.
+    func setUsesFileSettings(_ on: Bool) {
+        guard on != usesFileSettings, let with = optionsWithFile, let without = optionsWithoutFile else { return }
+        countdown?.cancel()
+        reviewFirst = true
+        usesFileSettings = on
+        Log.info(.job, "settings from \(fileSettings?.file.lastPathComponent ?? "the file") turned \(on ? "on" : "off")")
+        update { $0 = on ? with : without }
+    }
+
     /// Re-composes after a change in review.
     func update(_ change: (inout LabelOptions) -> Void) {
         change(&options)
@@ -127,6 +142,18 @@ final class PrintJob: ObservableObject {
             Log.info(.job, "composed \(labels.count) label(s) at \(options.size), \(counts.expected) code(s), \(counts.missing.count) unreadable")
             for (i, l) in labels.enumerated() { Log.info(.job, "label \(i + 1): \(l.placementSummary)") }
             for w in labels.reportableWarnings { Log.warning(.job, w) }
+            // Codes the file says it has must scan on the labels as they print.
+            if usesFileSettings, let settings = fileSettings {
+                let (missing, skipped) = settings.unreadCodes(labels)
+                if !skipped.isEmpty { Log.info(.job, "\(settings.file.lastPathComponent) names \(skipped.joined(separator: ", ")) codes, which aren't checked") }
+                if !missing.isEmpty {
+                    let message = "\(settings.file.lastPathComponent) says it has codes that don't scan: \(missing.joined(separator: "; "))"
+                    Log.error(.job, message)
+                    phase = .failed(message)
+                    finish(.failed(message))
+                    return
+                }
+            }
             if labels.isEmpty {
                 Log.error(.job, "nothing to print in \(files.map(\.lastPathComponent).joined(separator: ", "))")
                 phase = .failed("Nothing to print")

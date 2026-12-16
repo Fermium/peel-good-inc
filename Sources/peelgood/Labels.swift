@@ -30,6 +30,8 @@ struct LabelRun {
 
     struct File: Encodable {
         var input: String
+        /// The print settings saved in the file (Peel Good label metadata), when it has any.
+        var fileSettings: LabelMetadataReading?
         var pages: [Page]
         /// This file's labels on their own.
         var pdf: String
@@ -53,6 +55,11 @@ struct LabelRun {
         /// Sent after the labels have printed to put the printer's darkness and speed back.
         var zplRestore: String?
         var fromApp: [String]
+        /// Settings taken from the files' label metadata, by name ("size", "cut"...).
+        var fromFile: [String]
+        /// The record that applied, and the file it came from.
+        var fileSettings: LabelMetadata?
+        var fileSettingsFrom: String?
         var copies: Int
         /// The app's rule that matched the first file, when rules were applied.
         var rule: String?
@@ -108,7 +115,17 @@ struct LabelRun {
         // way for preview, so it shows what print will do. --printer wins over the rule's printer, like a printer
         // tile does in the app.
         var notes: [String] = []
-        let decision = followsRules ? try decideByRules(inputs, printers: printers, chosen: chosen?.0) : nil
+        // Print settings saved in the files: above the rules, below the command line.
+        var fileSettings: FileSettings?
+        if followsRules, !inv.has("no-file-settings") {
+            do { fileSettings = try FileSettings.read(inputs) } catch let e as OptionError {
+                throw CLIError(e.message, hint: e.hint, code: .input)
+            }
+        }
+        notes += fileSettings?.readNotes ?? []
+        if ctx.verbose { for line in fileSettings?.unknownNotes ?? [] { ctx.say(ctx.out.dim(line)) } }
+        let fileGivesSize = fileSettings.map { $0.usable && $0.record.width != nil && $0.record.media != nil } ?? false
+        let decision = followsRules ? try decideByRules(inputs, printers: printers, chosen: chosen?.0, fileGivesSize: fileGivesSize) : nil
         if let d = decision {
             if ctx.requestedPrinter == nil, d.printer.name != chosen?.0.name { chosen = (d.printer, "rule “\(d.ruleName)”") }
             notes += d.notes
@@ -121,28 +138,46 @@ struct LabelRun {
             chosen = try ctx.choosePrinter(printers, required: true)
         }
         var printer = chosen?.0
+        var fromFile = fileSettings?.overrides(on: printer)
+        let sizeText = inv["size"] ?? fromFile?.overrides.size
         // A preview or dry run may show a label on tape that isn't loaded; printing it still needs that tape.
-        if !sends, let p = printer, let text = inv["size"],
+        if !sends, let p = printer, let text = sizeText,
            let wanted = LabelSize(parsing: text) ?? OptionOverrides.tapeWidth(text).map({ LabelSize(width: $0 / 25.4, height: Brother.defaultLengthMM / 25.4) }),
            let other = p.withTape(for: wanted) {
             notes.append("\(other.tape.name) tape isn't loaded\(p.tape.map { " (\($0.name) is)" } ?? ""): shown on \(other.tape.name) tape. Load it to print.")
             printer = other.printer
             chosen = (other.printer, chosen?.1 ?? "")
+            fromFile = fileSettings?.overrides(on: printer)
         }
+        // The file never moves the job to another printer: without its tape, it doesn't print.
+        if sends, inv["size"] == nil, let p = printer, let size = fromFile?.overrides.size, let missing = fileSettings?.tapeNotLoaded(on: p, size: size) {
+            throw CLIError(missing.message, hint: missing.hint, code: .printer)
+        }
+        notes += fromFile?.notes ?? []
         if let note = printer?.queuedBrotherNote(among: printers, tool: ctx.tool) { notes.append(note) }
 
         // The app's settings for this printer (or the rule's options), then the command line on top.
         let saved = printer.map { ctx.defaults.options(for: $0) }
         if let note = saved?.note, inv["size"] == nil, decision == nil || decision?.options.size == saved?.options.size { notes.append(note) }
-        var options = try Layout.apply(inv, to: decision?.options ?? saved?.options ?? LabelOptions(), on: printer, tool: ctx.tool)
-        let given = try Layout.overrides(inv).given
+        let fileOverrides = fromFile?.overrides ?? OptionOverrides()
+        var options = try Layout.apply(inv, to: decision?.options ?? saved?.options ?? LabelOptions(), on: printer, file: fileOverrides, tool: ctx.tool)
+        let cliOverrides = try Layout.overrides(inv)
+        var cliGiven = cliOverrides
+        if inv["cut"] != nil { cliGiven.cut = .half }   // only whether --cut was given counts here
+        let fromFileKeys = fileSettings?.keys(fileOverrides, given: cliGiven) ?? []
+        let given = cliOverrides.given.union(fromFileKeys)
         var fromAppKeys = (saved?.saved ?? []).subtracting(given)
+        if let fileSettings {
+            do { notes += try fileSettings.check(options, on: printer) } catch let e as OptionError {
+                throw CLIError(e.message, hint: e.hint, code: .printer)
+            }
+        }
         // A Zebra's darkness and speed: the app's for the printer, then the command line.
         let savedTuning = printer.map { ctx.defaults.zplTuning($0.name) } ?? .init()
         var tuning = try Layout.tuning(inv, base: savedTuning)
         if let v = inv["cut"] {
             guard let cut = Brother.Cut(parsing: v) else {
-                throw CLIError.usage("--cut needs full, half or chain", hint: "half leaves the labels on one strip; full cuts each one off.")
+                throw CLIError.usage("--cut needs full, half, chain or none", hint: "half leaves the labels on one strip; full cuts each one off.")
             }
             if printer?.isTapePrinter == true { options.cut = cut } else if let printer {
                 notes.append("--cut only applies to tape printers; \(printer.displayName) doesn't cut.")
@@ -181,17 +216,22 @@ struct LabelRun {
         var report = Report(command: name, printer: printer?.name, printerModel: printer?.displayName, printerFrom: chosen?.1,
                             size: options.size.description, media: options.size.cupsMedia, ink: options.ink.rawValue,
                             cutoffPercent: Int((options.cutoff * 100).rounded()), nudgeMM: [options.nudgeMM.x, options.nudgeMM.y],
-                            darkness: tuning.darkness, printSpeed: tuning.speed, fromApp: fromAppKeys.sorted(), copies: copies, rule: decision?.ruleName, notes: notes,
+                            darkness: tuning.darkness, printSpeed: tuning.speed, fromApp: fromAppKeys.sorted(), fromFile: fromFileKeys,
+                            fileSettings: fileSettings?.usable == true ? fileSettings?.record : nil,
+                            fileSettingsFrom: fileSettings?.usable == true ? fileSettings?.file.path : nil,
+                            copies: copies, rule: decision?.ruleName, notes: notes,
                             dryRun: inv.has("dry-run"), sent: false, outputFolder: outDir.path, files: [])
         header(printer: printer, from: chosen?.1, options: options, tuning: tuning, fromApp: fromAppKeys, copies: copies,
-               rule: decision.flatMap { $0.isFallback ? nil : $0.ruleName })
+               rule: decision.flatMap { $0.isFallback ? nil : $0.ruleName },
+               fromFile: fileSettings.flatMap { $0.usable ? ($0, fromFileKeys) : nil })
         for note in notes { ctx.say("  \(ctx.out.warn) \(ctx.out.yellow(note))") }
 
         var failed = false
         var labels: [ComposedLabel] = []
         for url in inputs {
             do {
-                let (file, composed) = try process(url, options: options, tuning: tuning, printer: printer, outDir: outDir, sends: sends)
+                var (file, composed) = try process(url, options: options, tuning: tuning, printer: printer, outDir: outDir, sends: sends)
+                file.fileSettings = fileSettings?.readings.first { $0.file == url }?.reading
                 report.files.append(file)
                 labels += composed
             } catch let e as CLIError {
@@ -201,9 +241,24 @@ struct LabelRun {
                 if inputs.count == 1 { throw ExitOnly(code: e.code) }
             }
         }
+        // Codes the file names must scan on the labels as they print.
+        if let fileSettings, !failed {
+            let (missing, skipped) = fileSettings.unreadCodes(labels)
+            if !skipped.isEmpty {
+                let line = "\(fileSettings.file.lastPathComponent) names \(skipped.joined(separator: ", ")) codes, which Peel Good can't read back; not checked"
+                report.notes.append(line)
+                ctx.say("  \(ctx.out.warn) \(ctx.out.yellow(line))")
+            }
+            if !missing.isEmpty {
+                let line = "\(fileSettings.file.lastPathComponent) says it has codes that don't scan on the label: \(missing.joined(separator: "; "))"
+                report.notes.append(line)
+                ctx.note("\(ctx.err.fail) \(line)")
+                failed = true
+            }
+        }
         if let printer, kind != .preview {
             if failed {
-                if sends { ctx.note("\(ctx.err.fail) nothing sent: every file has to be readable") }
+                if sends { ctx.note("\(ctx.err.fail) nothing sent: every file has to be readable and every code it names has to scan") }
             } else {
                 try send(labels, inputs: inputs, report: &report, printer: printer, options: options, tuning: tuning, outDir: outDir,
                          copies: copies, sends: sends)
@@ -222,7 +277,7 @@ struct LabelRun {
     }
 
     /// The rule book, when rules apply: --rules, or rules.json exists; never with --no-rules. Read only.
-    private func decideByRules(_ inputs: [URL], printers: [PrinterInfo], chosen: PrinterInfo?) throws -> RuleDecision? {
+    private func decideByRules(_ inputs: [URL], printers: [PrinterInfo], chosen: PrinterInfo?, fileGivesSize: Bool) throws -> RuleDecision? {
         let inv = ctx.inv
         guard !inv.has("no-rules"), let first = inputs.first else { return nil }
         guard let book = RuleBook.load(from: AppPaths.rulesFile, setAsideBroken: false) else {
@@ -233,7 +288,7 @@ struct LabelRun {
         let context = RuleContext.inspect(first, trigger: .cli, detectCodes: book.needsCodes, readText: book.needsText)
         do {
             return try book.decide(context, resolver: resolver, defaults: { ctx.defaults.options(for: $0).options },
-                                   forcedPrinter: ctx.requestedPrinter != nil ? chosen : nil, sizeGiven: inv["size"] != nil,
+                                   forcedPrinter: ctx.requestedPrinter != nil ? chosen : nil, sizeGiven: inv["size"] != nil || fileGivesSize,
                                    unattended: ctx.defaults.newFilesAction)
         } catch let e as PrinterUnavailable {
             throw CLIError(e)
@@ -265,13 +320,15 @@ struct LabelRun {
         }
     }
 
-    private func header(printer: PrinterInfo?, from: String?, options: LabelOptions, tuning: ZPL.Tuning, fromApp: Set<String>, copies: Int, rule: String?) {
+    private func header(printer: PrinterInfo?, from: String?, options: LabelOptions, tuning: ZPL.Tuning, fromApp: Set<String>, copies: Int, rule: String?,
+                        fromFile: (FileSettings, [String])?) {
         let s = ctx.out
         var parts = [s.bold(sizeText(options)), "ink \(options.ink.rawValue)"]
         if options.cutoff != 0.5 { parts.append("cutoff \(Int((options.cutoff * 100).rounded()))%") }
         if options.nudgeMM != .zero { parts.append(String(format: "nudge %g,%g mm", options.nudgeMM.x, options.nudgeMM.y)) }
         if let t = tuning.summary { parts.append(t) }
         if copies > 1 { parts.append("\(copies) copies") }
+        if printer?.isTapePrinter == true, fromFile?.1.contains("cut") == true { parts.append(options.cut.title.lowercased()) }
         let on = printer.map { " on \(s.bold($0.displayName)) \(s.dim("(\($0.name))"))" } ?? ""
         ctx.say("\(s.accent("●")) \(parts.joined(separator: "\(s.dot) "))\(on)")
         if ctx.verbose || rule != nil || (!fromApp.isEmpty && kind != .preview) {
@@ -280,6 +337,11 @@ struct LabelRun {
             if let from, from != "--printer" { notes.append("printer from \(from == "app" ? "the app" : from)") }
             if !fromApp.isEmpty { notes.append(fromApp.sorted().joined(separator: ", ") + " from the app's settings") }
             if !notes.isEmpty { ctx.say("  " + s.dim(notes.joined(separator: "; "))) }
+        }
+        // Always shown: settings that came from the file, not from anything typed or set in the app.
+        if let (settings, keys) = fromFile {
+            let what = keys.isEmpty ? "nothing used: options given win" : keys.joined(separator: ", ")
+            ctx.say("  " + s.dim("settings from \(settings.file.lastPathComponent) (\(what)): \(settings.record.summary)"))
         }
     }
 

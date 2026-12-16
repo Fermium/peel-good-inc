@@ -37,6 +37,13 @@ struct JobView: View {
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                if let settings = job.fileSettings, job.optionsWithoutFile != nil, job.phase != .done, job.phase != .printing {
+                    Toggle(isOn: Binding(get: { job.usesFileSettings }, set: { job.setUsesFileSettings($0) })) {
+                        Label("Settings from file", systemImage: "doc.badge.gearshape")
+                    }
+                    .toggleStyle(.button).controlSize(.mini)
+                    .help(settings.record.summary)
+                }
                 ForEach(job.warnings, id: \.self) { w in
                     Text(w).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
                 }
