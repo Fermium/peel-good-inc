@@ -34,6 +34,36 @@ public struct PrinterInfo: Sendable {
     /// Prints on tape: one width, any length (Brother P-touch).
     public var isTapePrinter: Bool { !brotherLinks.isEmpty }
 
+    /// The same tape printer with the tape `size` names loaded in place of its own, so a preview or dry run can show
+    /// a label for tape that isn't in it. Nil when the loaded tape takes the size, or no tape of the model does.
+    public func withTape(for size: LabelSize) -> (printer: PrinterInfo, tape: Brother.Tape)? {
+        guard isTapePrinter, resolve(size) == nil else { return nil }
+        let model = Brother.Model.named(makeAndModel) ?? .ptP750W
+        for t in model.tapes {
+            var p = self
+            p.tape = t
+            p.tapeText = t.name
+            if p.resolve(size) != nil { return (p, t) }
+        }
+        return nil
+    }
+
+    /// A Brother P-touch that Peel Good drives directly, reached here through a Mac print queue (AirPrint) instead.
+    public var queuedBrother: Brother.Model? {
+        isTapePrinter || speaksZPL ? nil : Brother.Model.named(makeAndModel)
+    }
+
+    /// Why a Brother P-touch's Mac print queue prints worse than Peel Good's own connection to it, naming that
+    /// connection's printer when there is one in `printers` (#39). Nil for every other printer.
+    public func queuedBrotherNote(among printers: [PrinterInfo], tool: String = "peelgood") -> String? {
+        guard let model = queuedBrother else { return nil }
+        let why = "\(name) is the Mac's AirPrint queue for the \(model.name): it dithers the label again, adds its own margins and can't half cut."
+        if let direct = printers.first(where: { $0.isTapePrinter && Brother.Model.named($0.makeAndModel) == model }) {
+            return "\(why) Print on \(direct.name) instead."
+        }
+        return "\(why) Add it as a Brother printer (`\(tool) add-brother`) and print on that instead."
+    }
+
     /// Takes ZPL: the label is sent as the printer's own dots, not as a PDF for a driver.
     public var speaksZPL: Bool { !zebraLinks.isEmpty }
 

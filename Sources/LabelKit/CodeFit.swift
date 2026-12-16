@@ -156,17 +156,23 @@ enum CodeFit {
     }
 
     /// `placed` is the crop size as placed on the label (after rotation), in points.
-    static func report(_ g: CodeGeometry, moduleDots: Double, rotated: Bool, redrawn: Bool, placed: CGSize, dpi: Double) -> CodeReport {
+    /// `tape` is the tape label's width and length in mm; `direct` says the label prints at the design's own size,
+    /// so a bigger label wouldn't make the code bigger.
+    static func report(_ g: CodeGeometry, moduleDots: Double, rotated: Bool, redrawn: Bool, placed: CGSize, dpi: Double,
+                       tape: (width: Double, length: Double)? = nil, direct: Bool = false, decodes: Bool = false) -> CodeReport {
         let picket = g.picketFence(rotated: rotated)
         var severity = severity(moduleDots: moduleDots, linear: g.isLinear)
+        // A 2D code of whole 2-dot modules that decodes from the finished label scans: 0.28 mm squares on a PT-P750W
+        // (180 dpi) do (#39). It's a caution, like 3 dots.
+        if severity == .error, !g.isLinear, decodes, moduleDots >= minLinear - 0.05 { severity = .caution }
         let what = g.isLinear ? "bars" : "squares"
         let mm = String(format: "%.2f", moduleDots / dpi * 25.4)
         var message: String?
         switch severity {
         case .error:
             let need = (g.isLinear ? minLinear : minGrid) / max(moduleDots, 0.01)
-            let w = (placed.width * need / 72 * 10).rounded(.up) / 10, h = (placed.height * need / 72 * 10).rounded(.up) / 10
-            message = "\(g.code.symbology) is too small to scan: its \(what) are \(mm) mm\nUse a label of at least \(LabelSize.format(w)) × \(LabelSize.format(h)) in"
+            message = "\(g.code.symbology) is too small to scan: its \(what) are \(mm) mm\n"
+                + bigger(need: need, placed: placed, dpi: dpi, what: what, tape: tape, direct: direct)
         case .caution:
             message = "\(g.code.symbology) \(what) are only \(mm) mm and may not scan if the print is light"
         case .ok: break
@@ -178,6 +184,26 @@ enum CodeFit {
         }
         return CodeReport(symbology: g.code.symbology, payload: g.code.payload, moduleDots: moduleDots, picketFence: picket,
                           redrawn: redrawn, severity: severity, message: message)
+    }
+
+    /// How to make a code `need` times bigger: a bigger label, or on tape (one width, any length) the tape that
+    /// takes it, or in Direct a bigger drawing.
+    static func bigger(need: Double, placed: CGSize, dpi: Double, what: String, tape: (width: Double, length: Double)?, direct: Bool) -> String {
+        if direct {
+            let percent = Int(((need - 1) * 100).rounded(.up))
+            return "Draw it at least \(percent)% bigger, or raise the scale by as much"
+        }
+        if tape != nil {
+            let width = placed.width * need / 72 * 25.4
+            let length = (placed.height * need / 72 * 25.4 + 2 * Brother.feedInches * 25.4).rounded(.up)
+            let tapes = dpi >= 300 ? Brother.Tape.tze36 : Brother.Tape.tze
+            guard let wide = tapes.first(where: { Double($0.printPins) / dpi * 25.4 >= width - 0.05 }) else {
+                return "No tape is wide enough to print it that big: draw it bigger"
+            }
+            return "Use \(wide.name) tape and a label at least \(LabelSize.format(length)) mm long"
+        }
+        let w = (placed.width * need / 72 * 10).rounded(.up) / 10, h = (placed.height * need / 72 * 10).rounded(.up) / 10
+        return "Use a label of at least \(LabelSize.format(w)) × \(LabelSize.format(h)) in"
     }
 
     // MARK: Measuring

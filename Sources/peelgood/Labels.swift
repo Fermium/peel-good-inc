@@ -120,7 +120,16 @@ struct LabelRun {
         if chosen == nil, kind != .preview || ctx.resolver(printers).chosenUnavailable != nil {
             chosen = try ctx.choosePrinter(printers, required: true)
         }
-        let printer = chosen?.0
+        var printer = chosen?.0
+        // A preview or dry run may show a label on tape that isn't loaded; printing it still needs that tape.
+        if !sends, let p = printer, let text = inv["size"],
+           let wanted = LabelSize(parsing: text) ?? OptionOverrides.tapeWidth(text).map({ LabelSize(width: $0 / 25.4, height: Brother.defaultLengthMM / 25.4) }),
+           let other = p.withTape(for: wanted) {
+            notes.append("\(other.tape.name) tape isn't loaded\(p.tape.map { " (\($0.name) is)" } ?? ""): shown on \(other.tape.name) tape. Load it to print.")
+            printer = other.printer
+            chosen = (other.printer, chosen?.1 ?? "")
+        }
+        if let note = printer?.queuedBrotherNote(among: printers, tool: ctx.tool) { notes.append(note) }
 
         // The app's settings for this printer (or the rule's options), then the command line on top.
         let saved = printer.map { ctx.defaults.options(for: $0) }
@@ -258,7 +267,7 @@ struct LabelRun {
 
     private func header(printer: PrinterInfo?, from: String?, options: LabelOptions, tuning: ZPL.Tuning, fromApp: Set<String>, copies: Int, rule: String?) {
         let s = ctx.out
-        var parts = [s.bold(options.size.primary), "ink \(options.ink.rawValue)"]
+        var parts = [s.bold(sizeText(options)), "ink \(options.ink.rawValue)"]
         if options.cutoff != 0.5 { parts.append("cutoff \(Int((options.cutoff * 100).rounded()))%") }
         if options.nudgeMM != .zero { parts.append(String(format: "nudge %g,%g mm", options.nudgeMM.x, options.nudgeMM.y)) }
         if let t = tuning.summary { parts.append(t) }
@@ -272,6 +281,12 @@ struct LabelRun {
             if !fromApp.isEmpty { notes.append(fromApp.sorted().joined(separator: ", ") + " from the app's settings") }
             if !notes.isEmpty { ctx.say("  " + s.dim(notes.joined(separator: "; "))) }
         }
+    }
+
+    /// "18 × 50 mm tape", or "18 mm tape, each label its page's length".
+    private func sizeText(_ options: LabelOptions) -> String {
+        guard options.tapeLengthFromPage, let tape = options.size.tapeMM else { return options.size.primary }
+        return "\(LabelSize.format(tape.width)) mm tape, each label its page's length"
     }
 
     /// Composes one file's pages and writes its own label PDF (and PNGs for previews). Doesn't send.
@@ -407,7 +422,10 @@ struct LabelRun {
         } else {
             if printer.isTapePrinter {
                 let over = printer.brotherLinks.first?.label ?? "USB"
-                ctx.say("\(s.arrow) \(s.dim("dry run, \(what) on \(options.size.primary), \(options.cut.title.lowercased()), would send to \(printer.displayName) over \(over):")) \(tilde(report.tapeJob ?? ""))")
+                let lengths = Set(labels.compactMap { $0.size.tapeMM?.length })
+                let on = lengths == [options.size.tapeMM?.length ?? 0] ? options.size.primary
+                    : "\(LabelSize.format(options.size.tapeMM?.width ?? 0)) mm tape (" + labels.compactMap { $0.size.tapeMM.map { "\(LabelSize.format($0.length)) mm" } }.joined(separator: ", ") + " long)"
+                ctx.say("\(s.arrow) \(s.dim("dry run, \(what) on \(on), \(options.cut.title.lowercased()), would send to \(printer.displayName) over \(over):")) \(tilde(report.tapeJob ?? ""))")
             } else if let link = printer.zebraLink, let path = report.zpl {
                 ctx.say("\(s.arrow) \(s.dim("dry run, \(what), would send ZPL to \(link.label):")) \(tilde(path))")
             } else {

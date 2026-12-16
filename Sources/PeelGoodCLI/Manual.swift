@@ -144,7 +144,7 @@ public enum Manual {
 
     public static let printer = CLIOption("printer", short: "p", value: "NAME", help: "Printer queue. Default: the one chosen in the app, else your label printer.",
                                           completion: .printers)
-    public static let size = CLIOption("size", short: "s", value: "WxH", help: "Label size in inches, or with mm (100x150mm). Default: the app's size for the printer, else 4x6.",
+    public static let size = CLIOption("size", short: "s", value: "WxH", help: "Label size in inches, or with mm (100x150mm). On tape, width x length (18x85.8mm), or the tape width alone (18mm) for labels as long as their pages, on one strip. Default: the app's size for the printer, else 4x6.",
                                        completion: .sizes)
     public static let copies = CLIOption("copies", short: "n", value: "N", help: "Copies of each label, \(Limits.describe(Limits.copies)).")
     public static let rules = CLIOption("rules", help: "Apply the app's rules (on when the app has any).")
