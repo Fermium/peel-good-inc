@@ -125,7 +125,7 @@ Properties may also be written as attributes of `rdf:Description` (`lp:media="ta
 The information dictionary:
 
 ```
-/LabelPrint ({"lp":"1.0","media":"tape","width":18,"length":82.4,"cut":"half","ink":"crisp","fit":"direct","orientation":"along"})
+/LabelPrint ({"version":"1.0","media":"tape","width":18,"length":82.4,"cut":"half","ink":"crisp","fit":"direct","orientation":"along"})
 ```
 
 ### PNG
@@ -137,13 +137,13 @@ A PNG for a tape label is the printable band, 1-bit, one pixel per dot.
 
 ### JSON form
 
-The PDF information dictionary and the PNG `iTXt` chunk hold the record as a JSON object. The version is under the key
-`lp`, so the object says which format it is. Numbers are JSON numbers. `heads` is an array of strings. `codes` is an
+The PDF information dictionary and the PNG `iTXt` chunk hold the record as a JSON object with the same field
+names, `version` included. Numbers are JSON numbers. `heads` is an array of strings. `codes` is an
 array of objects with `format` and `text`, the text not URL-encoded.
 
 ```json
 {
-  "lp": "1.0",
+  "version": "1.0",
   "media": "tape",
   "width": 18,
   "length": 82.4,
@@ -247,13 +247,13 @@ PDF, XMP in the catalog's `/Metadata` stream:
 PDF, information dictionary:
 
 ```
-/LabelPrint ({"lp":"1.0","media":"tape","width":12})
+/LabelPrint ({"version":"1.0","media":"tape","width":12})
 ```
 
 PNG, `iTXt` chunk with keyword `LabelPrint`:
 
 ```json
-{"lp":"1.0","media":"tape","width":12}
+{"version":"1.0","media":"tape","width":12}
 ```
 
 Sample files are in [`Tests/PeelGoodCoreTests/Fixtures/LabelMetadata`](../Tests/PeelGoodCoreTests/Fixtures/LabelMetadata).
