@@ -5,3 +5,4 @@ Fixtures/
 build/
 /screenshots/
 !Tests/PeelGoodAppTests/Golden/Fixtures/
+!Tests/PeelGoodCoreTests/Fixtures/

@@ -149,6 +149,7 @@ public enum Manual {
     public static let copies = CLIOption("copies", short: "n", value: "N", help: "Copies of each label, \(Limits.describe(Limits.copies)).")
     public static let rules = CLIOption("rules", help: "Apply the app's rules (on when the app has any).")
     public static let noRules = CLIOption("no-rules", help: "Ignore the app's rules.")
+    public static let noFileSettings = CLIOption("no-file-settings", help: "Ignore the print settings saved in the files (Peel Good label metadata).")
     public static let noHistory = CLIOption("no-history", help: "Don't save the print to History or Reprint Last Label.")
     public static let dryRun = CLIOption("dry-run", help: "Do everything but print: show the lp command instead.")
     public static let out = CLIOption("out", short: "o", value: "DIR", help: "Folder for the label PDF and PNG previews.", completion: .directory)
@@ -161,7 +162,7 @@ public enum Manual {
     public static let printSpeed = CLIOption("print-speed", value: "IPS",
                                              help: "Zebra only: print speed for these labels in inches per second, \(Limits.printSpeed.lowerBound) to \(Limits.printSpeed.upperBound), or printer for its own (ZPL ^PR). Slower prints darker. Applied while printing, then reset. Not saved to the printer. Default: the app's setting, else the printer's.")
 
-    public static let cut = CLIOption("cut", value: "MODE", help: "Tape printers only: full cuts each label off, half leaves the labels on one strip with peel lines between them, chain cuts each label and leaves the last one for the next job. Default: the rule's, else the app's setting for the printer, else half.",
+    public static let cut = CLIOption("cut", value: "MODE", help: "Tape printers only: full cuts each label off, half leaves the labels on one strip with peel lines between them, chain cuts each label and leaves the last one for the next job, none doesn't cut. Default: the rule's, else the app's setting for the printer, else half.",
                                       choices: Brother.Cut.allCases.map(\.rawValue))
 
     public static let layout: [CLIOption] = [
@@ -191,9 +192,9 @@ public enum Manual {
 
     public static let commands: [CLICommand] = [
         CLICommand("print", aliases: ["p"], group: .labels, summary: "Print files as labels",
-                   discussion: "Finds the label on each page, fits it to the label size and sends it to the printer. Every page becomes a label. When the app has rules, the first file's matching rule picks the printer, size, fit, ink and copies, as if it were dropped; options you pass win. All the files print as one job, as a drop of several files does in the app: one PDF, sent once with the copies, saved to History once and made Reprint Last Label.",
+                   discussion: "Finds the label on each page, fits it to the label size and sends it to the printer. Every page becomes a label. When the app has rules, the first file's matching rule picks the printer, size, fit, ink and copies, as if it were dropped. Print settings saved in the files (Peel Good label metadata, as Millet's tape labels carry) win over the rules, and options you pass win over both. All the files print as one job, as a drop of several files does in the app: one PDF, sent once with the copies, saved to History once and made Reprint Last Label.",
                    arguments: [files],
-                   options: layout + [copies, dryRun, rules, noRules, noHistory,
+                   options: layout + [copies, dryRun, rules, noRules, noFileSettings, noHistory,
                                       CLIOption("out", short: "o", value: "DIR", help: "Also keep the label PDF here.", completion: .directory)],
                    examples: [
                        CLIExample("peelgood print order-1460-label.pdf", "Print on your label printer with the app's settings"),
@@ -201,11 +202,12 @@ public enum Manual {
                        CLIExample("peelgood print label.pdf --dry-run", "See what would be sent"),
                        CLIExample("peelgood print ~/Downloads/*.pdf --printer Label_Printer", "Print a batch on a named printer"),
                        CLIExample("peelgood print label.pdf --no-rules --no-history", "Only the printer's settings, and leave no trace"),
+                       CLIExample("peelgood print -p Brother_D5G936714 front.pdf back.pdf", "Tape labels that carry their own size, cut and ink"),
                    ]),
         CLICommand("preview", group: .labels, summary: "Make the label without printing",
                    discussion: "Writes the label PDF and one PNG per page, then lists them. Nothing is sent to a printer. The app's rules apply as they do for print, so the preview shows what print will do.",
                    arguments: [files],
-                   options: layout + [rules, noRules, CLIOption("out", short: "o", value: "DIR", help: "Folder for the files. Default: a temporary folder.", completion: .directory),
+                   options: layout + [rules, noRules, noFileSettings, CLIOption("out", short: "o", value: "DIR", help: "Folder for the files. Default: a temporary folder.", completion: .directory),
                                       CLIOption("open", help: "Open the label PDF in Preview when done.")],
                    examples: [
                        CLIExample("peelgood preview label.pdf", "Write the label PDF and PNGs to a temporary folder"),
@@ -226,6 +228,11 @@ public enum Manual {
                        CLIExample("peelgood step-wedge --ink photo", "See how dithering renders grays"),
                        CLIExample("peelgood step-wedge --ink crisp --cutoff 40 --dry-run", "Try a lower cutoff without printing"),
                    ]),
+        CLICommand("info", group: .labels, summary: "Show the print settings saved in files",
+                   discussion: "Reads the Peel Good label metadata in each PDF, SVG or PNG: the tape or label it's for, its cut, ink and codes, and anything Peel Good ignores in it. Nothing is printed. The format is described in docs/label-print-metadata.md.",
+                   arguments: [files],
+                   examples: [CLIExample("peelgood info front.pdf", "What front.pdf says about printing it"),
+                              CLIExample("peelgood info *.svg --json", "For scripts")]),
         CLICommand("printers", aliases: ["ls"], group: .printers, summary: "List printers",
                    options: [CLIOption("names", help: "Queue names only, one per line.")],
                    examples: [CLIExample("peelgood printers", "Every printer, label printers marked"),
@@ -265,7 +272,7 @@ public enum Manual {
                    ]),
         CLICommand("help", group: .shell, summary: "Help for a command",
                    arguments: [CLIArgument("command", help: "A command name.", optional: true,
-                                           choices: ["print", "preview", "test-label", "step-wedge", "printers", "add-brother", "remove-brother", "sizes", "doctor", "history", "version", "completions"])],
+                                           choices: ["print", "preview", "info", "test-label", "step-wedge", "printers", "add-brother", "remove-brother", "sizes", "doctor", "history", "version", "completions"])],
                    examples: [CLIExample("peelgood help print", "Options and examples for print")]),
         CLICommand("man-page", group: .shell, summary: "Print the man page in roff",
                    options: [CLIOption("release", value: "VERSION", help: "Version to print in the footer.", hidden: true)], hidden: true),

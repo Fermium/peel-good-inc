@@ -209,7 +209,10 @@ Before printing, and in a dry run:
   dots. A PNG whose `pHYs` does not match the print head is refused at physical size.
 - Each code in `codes` is read back from the label as it will print, and the job stops if one does not scan.
 
-`peelgood info <file>` and `peelgood preview --json <file>` show the record Peel Good found.
+`peelgood info <file>` and `peelgood preview --json <file>` show the record Peel Good found, and a dry run names the
+settings that came from the file. In the app, a job whose file carries a record shows a **Settings from file** chip;
+turning it off makes the labels again with the app's settings and waits for **Print**. History keeps the record next to
+the saved print, as `<date> <name>.label.json`.
 
 ## Versioning
 
@@ -256,4 +259,9 @@ PNG, `iTXt` chunk with keyword `LabelPrint`:
 {"version":"1.0","media":"tape","width":12}
 ```
 
-Sample files are in [`Tests/PeelGoodCoreTests/Fixtures/LabelMetadata`](../Tests/PeelGoodCoreTests/Fixtures/LabelMetadata).
+## Sample files
+
+[`Tests/PeelGoodCoreTests/Fixtures/LabelMetadata`](../Tests/PeelGoodCoreTests/Fixtures/LabelMetadata) holds a PDF, SVG and
+PNG with the full record (`tape-18mm.*`), minimal records, files without one, and records that are partial, malformed
+or of an unknown major version. [`scripts/make-label-metadata-fixtures.py`](../scripts/make-label-metadata-fixtures.py)
+writes them. A writer can check its output by reading it with `peelgood info --json`.

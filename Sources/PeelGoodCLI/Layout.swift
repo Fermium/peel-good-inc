@@ -72,8 +72,10 @@ public enum Layout {
 
     /// The command line's options on top of `base`. With a printer, a --size it can't take is an error
     /// (a saved size it can't take falls back instead: see `AppSettings.options(for:)`).
-    public static func apply(_ inv: Invocation, to base: LabelOptions, on printer: PrinterInfo? = nil, tool: String = Manual.tool) throws -> LabelOptions {
-        let overrides = try overrides(inv)
+    /// `file` holds the files' own settings (`FileSettings`), which the command line's win over.
+    public static func apply(_ inv: Invocation, to base: LabelOptions, on printer: PrinterInfo? = nil, file: OptionOverrides = OptionOverrides(),
+                             tool: String = Manual.tool) throws -> LabelOptions {
+        let overrides = try overrides(inv).over(file)
         do {
             return try overrides.apply(to: base, on: printer)
         } catch let e as OptionError {

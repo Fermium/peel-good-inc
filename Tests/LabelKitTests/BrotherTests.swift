@@ -87,6 +87,23 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(settings(.full) == (0x40, 0x08, true))
         #expect(settings(.half) == (0x00, 0x0C, false))
         #expect(settings(.chain) == (0x40, 0x00, true))
+        // No cut: no auto cut, no half cut, no cut every n labels; the strip still feeds out past the cutter.
+        #expect(settings(.noCut) == (0x00, 0x08, false))
+    }
+
+    @Test func leavesTheStripUncutInEveryDialect() throws {
+        let tape = try #require(Brother.Model.ptP750W.tape(widthMM: 12))
+        let page = GrayBitmap(width: 70, height: 3, pixels: [UInt8](repeating: 255, count: 210))
+        for model in [Brother.Model.ptP750W, .ptP710BT, .ptE500] {
+            let job = [UInt8](Brother.job([page, page], tape: tape, model: model, cut: .noCut))
+            func commands(_ c: UInt8) -> [Int] { job.indices.filter { $0 + 3 < job.count && job[$0] == 0x1B && job[$0 + 1] == 0x69 && job[$0 + 2] == c } }
+            #expect(commands(0x4D).count == 2, "\(model.name): a mode per label")
+            #expect(commands(0x4D).allSatisfy { job[$0 + 3] == 0x00 }, "\(model.name): auto cut off")
+            #expect(commands(0x4B).allSatisfy { job[$0 + 3] & 0x04 == 0 }, "\(model.name): half cut off")
+            #expect(commands(0x41).isEmpty, "\(model.name): no cut every n labels")
+            // The ESC i z print information is sent once per page, not twice on the first as when cutting.
+            #expect(commands(0x7A).count == 2, "\(model.name)")
+        }
     }
 
     @Test func endsEveryLabelAndTheJob() throws {
@@ -138,6 +155,8 @@ private func pattern(lines: Int, pins: Int) -> GrayBitmap {
         #expect(Brother.Cut(parsing: "Half") == .half)
         #expect(Brother.Cut(parsing: "full-cut") == .full)
         #expect(Brother.Cut(parsing: "chain") == .chain)
+        #expect(Brother.Cut(parsing: "none") == .noCut)
+        #expect(Brother.Cut(rawValue: "none") == .noCut)
         #expect(Brother.Cut(parsing: "sideways") == nil)
     }
 }

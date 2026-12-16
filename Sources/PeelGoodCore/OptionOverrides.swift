@@ -35,11 +35,14 @@ public struct OptionOverrides: Sendable, Equatable {
     public var snapCodes: Bool?
     /// Percent of physical size, for direct placement.
     public var scalePercent: Double?
+    /// How a tape printer cuts. Ignored by other printers.
+    public var cut: Brother.Cut?
 
     public init(size: String? = nil, fit: String? = nil, ink: String? = nil, cutoff: Double? = nil, toneGamma: Double? = nil,
                 nudgeMM: CGPoint? = nil, crop: String? = nil, rotation: String? = nil, paddingMM: Double? = nil, snapCodes: Bool? = nil,
-                scalePercent: Double? = nil) {
+                scalePercent: Double? = nil, cut: Brother.Cut? = nil) {
         self.scalePercent = scalePercent
+        self.cut = cut
         self.size = size
         self.fit = fit
         self.ink = ink
@@ -94,6 +97,25 @@ public struct OptionOverrides: Sendable, Equatable {
         }
         if let snapCodes { o.snapCodes = snapCodes }
         if let scalePercent { o.scalePercent = try Self.scale(scalePercent) }
+        if let cut { o.cut = cut }
+        return o
+    }
+
+    /// These overrides with `base`'s filling in what these leave out: the command line's on top of a file's settings.
+    public func over(_ base: OptionOverrides) -> OptionOverrides {
+        var o = base
+        if size != nil { o.size = size }
+        if fit != nil { o.fit = fit }
+        if ink != nil { o.ink = ink }
+        if cutoff != nil { o.cutoff = cutoff }
+        if toneGamma != nil { o.toneGamma = toneGamma }
+        if nudgeMM != nil { o.nudgeMM = nudgeMM }
+        if crop != nil { o.crop = crop }
+        if rotation != nil { o.rotation = rotation }
+        if paddingMM != nil { o.paddingMM = paddingMM }
+        if snapCodes != nil { o.snapCodes = snapCodes }
+        if scalePercent != nil { o.scalePercent = scalePercent }
+        if cut != nil { o.cut = cut }
         return o
     }
 

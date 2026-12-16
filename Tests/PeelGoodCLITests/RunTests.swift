@@ -242,6 +242,61 @@ final class RunTests: XCTestCase {
         XCTAssertNil(json["rule"])
     }
 
+    static let labelMetadata = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("PeelGoodCoreTests/Fixtures/LabelMetadata")
+
+    /// `info` shows the print settings a file carries, and what it ignored.
+    func testInfoShowsTheFilesSettings() throws {
+        let dir = Self.labelMetadata
+        let files = ["tape-18mm.pdf", "tape-18mm.svg", "tape-18mm-180dpi.png", "no-metadata.pdf", "version-2.svg", "bad-values.svg"]
+        let r = try run(["info", "--json"] + files.map { dir.appendingPathComponent($0).path })
+        XCTAssertEqual(r.code, 0, r.err)
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(r.out.utf8)) as? [[String: Any]])
+        XCTAssertEqual(rows.count, files.count)
+        for row in rows.prefix(3) {
+            let record = try XCTUnwrap(row["record"] as? [String: Any])
+            XCTAssertEqual(record["media"] as? String, "tape")
+            XCTAssertEqual(record["width"] as? Double, 18)
+            XCTAssertEqual(record["cut"] as? String, "half")
+            XCTAssertEqual((record["codes"] as? [[String: String]])?.first?["text"], "https://nextlevelat.eu")
+        }
+        XCTAssertEqual(rows[2]["imageDPI"] as? Double, 180)
+        XCTAssertEqual(rows[3]["found"] as? Bool, false)
+        XCTAssertNil(rows[4]["record"])
+        XCTAssertEqual((rows[4]["notes"] as? [String])?.count, 1)
+        XCTAssertEqual(rows[5]["unknownFields"] as? [String], ["sparkle"])
+
+        let text = try run(["info", dir.appendingPathComponent("tape-18mm.svg").path])
+        XCTAssertTrue(text.out.contains("18 mm tape, 82.4 mm long, half cut, ink crisp"), text.out)
+        XCTAssertEqual(try run(["info", dir.appendingPathComponent("nope.svg").path]).code, 4)
+    }
+
+    /// The file's settings show in preview, lose to what's typed, and go with --no-file-settings.
+    func testPreviewShowsAndYieldsToTheFile() throws {
+        let file = Self.labelMetadata.appendingPathComponent("tape-18mm.svg").path
+        let out = tmp.appendingPathComponent("out").path
+        let r = try run(["preview", file, "--json", "--no-rules", "--size", "4x6", "--ink", "photo", "-o", out])
+        if r.code == 3 { throw XCTSkip("no printer takes 4x6: \(r.err)") }
+        XCTAssertEqual(r.code, 0, r.err)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(r.out.utf8)) as? [String: Any])
+        XCTAssertEqual((json["fileSettings"] as? [String: Any])?["media"] as? String, "tape")
+        XCTAssertEqual(json["fileSettingsFrom"] as? String, file)
+        let fromFile = try XCTUnwrap(json["fromFile"] as? [String])
+        XCTAssertFalse(fromFile.contains("size"), "--size wins")
+        XCTAssertFalse(fromFile.contains("ink"), "--ink wins")
+        XCTAssertTrue(fromFile.contains("fit"))
+        XCTAssertEqual(json["ink"] as? String, "photo")
+        let page = try XCTUnwrap(((json["files"] as? [[String: Any]])?.first?["pages"] as? [[String: Any]])?.first)
+        XCTAssertEqual(page["fit"] as? String, "direct", "from the file")
+        XCTAssertNotNil((json["files"] as? [[String: Any]])?.first?["fileSettings"])
+
+        let off = try run(["preview", file, "--json", "--no-rules", "--size", "4x6", "--no-file-settings", "-o", out])
+        XCTAssertEqual(off.code, 0, off.err)
+        json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(off.out.utf8)) as? [String: Any])
+        XCTAssertNil(json["fileSettings"])
+        XCTAssertEqual(json["fromFile"] as? [String], [])
+    }
+
     /// Metric sizes read "100 × 150 mm", not "100×150mm in".
     func testMetricSizeInTheHeader() throws {
         let svg = try sampleSVG()

@@ -108,7 +108,8 @@ macOS has no driver for Brother's P-touch tape printers. *Peel Good Inc.* sends 
 - With Direct, a design drawn on the whole tape keeps its ink: ink outside the band the head prints (15.8 mm of 18 mm tape, 7.1 mm of 9 mm) moves into it, and only ink wider than the band is shrunk; ink within 2 mm of an end, which the printer leaves blank, makes the label that much longer.
 - A preview or dry run can show a label on tape that isn't loaded, such as 9 mm while 18 mm is in; printing it needs that tape.
 - Print on the Brother printer Peel Good adds, not the Mac's AirPrint queue for it (`Brother_PT_P750W`): AirPrint dithers the label again, adds its own margins and can't half cut, and Peel Good says so when it's chosen.
-- Cutting per printer or rule: cut each label off, keep labels on one strip with peel lines between them, or leave the last label in the printer so the next job doesn't waste blank tape.
+- Cutting per printer or rule: cut each label off, keep labels on one strip with peel lines between them, leave the last label in the printer so the next job doesn't waste blank tape, or don't cut at all.
+- Files that carry their own print settings ([Peel Good label metadata](docs/label-print-metadata.md), as Millet's tape labels do) print with no options: `peelgood print -p Brother_D5G936714 front.pdf back.pdf`. Options you type win over the file, and the file wins over rules. `peelgood info file.pdf` shows what a file carries, and `--no-file-settings` ignores it.
 - Add one in Settings → Printers → Add Brother Printer, with the MCP tool `add_brother_printer`, `POST /v1/printers/brother`, or `peelgood add-brother usb` (or an address). Remove it the same way.
 - To keep it reachable on Wi-Fi, set Auto power off to Off in Brother's P-touch Utility; it can't be woken over the network.
 
@@ -184,6 +185,7 @@ For Claude Desktop, copy the config from Settings → API.
 ```
 peelgood print [options] file...
 peelgood preview [options] file...
+peelgood info file...
 peelgood doctor
 peelgood help [command]
 ```
@@ -191,6 +193,7 @@ peelgood help [command]
 ```
 print      Print to the default label printer.
 preview    Write the label PDF and PNGs. Nothing is printed.
+info       Show the print settings saved in files.
 doctor     Check printers, CUPS and the app.
 help       Show options for a command.
 
