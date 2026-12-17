@@ -1,3 +1,8 @@
+## 0.9.3
+
+- Fix the code check on 9 mm Millet PNG labels: a QR that uses the unprinted tape edges as its quiet zone now scans
+- Stop the false "cut off" warning on 9 mm Millet SVG labels: an SVG now prints exactly where the PDF of the same label does
+
 ## 0.9.2
 
 - Tape label files from Millet's label editor print with their own tape width, cut and ink, with no options typed
