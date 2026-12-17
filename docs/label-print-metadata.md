@@ -264,4 +264,6 @@ PNG, `iTXt` chunk with keyword `LabelPrint`:
 [`Tests/PeelGoodCoreTests/Fixtures/LabelMetadata`](../Tests/PeelGoodCoreTests/Fixtures/LabelMetadata) holds a PDF, SVG and
 PNG with the full record (`tape-18mm.*`), minimal records, files without one, and records that are partial, malformed
 or of an unknown major version. [`scripts/make-label-metadata-fixtures.py`](../scripts/make-label-metadata-fixtures.py)
-writes them. A writer can check its output by reading it with `peelgood info --json`.
+writes them. `millet-9mm.*` are Millet's own exports of its 9 mm test strip: a 2-dot QR fills the 7.056 mm band, with
+the unprinted tape edges as its quiet zone, and the PNGs hold the band alone. A writer can check its output by reading
+it with `peelgood info --json`.

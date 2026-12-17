@@ -369,7 +369,8 @@ public enum LabelComposer {
             } else {
                 threshold(&b, level: level)
             }
-            return (b, expected.isEmpty ? [] : BarcodeReader.read(b))
+            // The bitmap is the band; the tape's unprinted edges around it are white too.
+            return (b, expected.isEmpty ? [] : BarcodeReader.read(b, quietZone: Int((size.tapeEdgePoints * dots).rounded())))
         }
         func scanCount(_ found: [Barcode]) -> Int { expected.filter { e in found.contains { $0.payload == e.payload } }.count }
 
