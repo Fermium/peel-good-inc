@@ -667,7 +667,7 @@ final class Stage {
             let job = PrintJob(files: [file], printer: decision.printer, options: decision.options, reviewFirst: true, countdownSeconds: 0)
             job.notes = decision.notes
             job.copies = decision.copies
-            job.sender = { _, _, _, _ in throw DemoClips.Failure.neverPrints }
+            job.sender = { _, _, _, _, _ in throw DemoClips.Failure.neverPrints }
             return job
         }
         let fresh = job()
