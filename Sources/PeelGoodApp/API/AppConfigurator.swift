@@ -326,6 +326,13 @@ final class AppConfigurator {
                 throw APIError.badRequest("snap must be true or false.", code: "invalid_rule")
             }
         }
+        if let v = o["cut"], !(v is NSNull) {
+            let text = try Self.string(v, "cut")
+            guard let cut = Brother.Cut(parsing: text) else {
+                throw APIError.badRequest("cut must be full, half, chain or none.", code: "invalid_rule")
+            }
+            o["cut"] = cut.rawValue
+        }
         if let v = o["ink"], !(v is NSNull) {
             let text = try Self.string(v, "ink")
             o["ink"] = try Self.option { try OptionOverrides.ink(text) }.rawValue

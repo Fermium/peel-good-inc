@@ -162,6 +162,26 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(o.paddingMM, 3)
     }
 
+    /// The files' own settings sit under the command line: what's typed wins, the rest comes from the file.
+    func testLayoutPutsTheFileUnderTheCommandLine() throws {
+        let file = OptionOverrides(size: "4x6", fit: "direct", ink: "crisp", rotation: "cw", scalePercent: 100)
+        let o = try Layout.apply(try parse("print a.pdf --ink photo --size 2x1"), to: LabelOptions(), file: file)
+        XCTAssertEqual(o.ink, .photo)
+        XCTAssertEqual(o.size, LabelSize(width: 2, height: 1))
+        XCTAssertEqual(o.fit, .direct)
+        XCTAssertEqual(o.rotation, .cw)
+    }
+
+    func testInfoAndNoFileSettings() throws {
+        let info = try parse("info a.pdf b.svg --json")
+        XCTAssertEqual(info.command, "info")
+        XCTAssertEqual(info.arguments, ["a.pdf", "b.svg"])
+        XCTAssertTrue(try parse("print a.pdf --no-file-settings").has("no-file-settings"))
+        XCTAssertTrue(try parse("preview a.pdf --no-file-settings").has("no-file-settings"))
+        XCTAssertNotNil(usageError("test-label --no-file-settings"))
+        XCTAssertEqual(try parse("print a.pdf --cut none")["cut"], "none")
+    }
+
     func testDarknessAndPrintSpeed() throws {
         let saved = ZPL.Tuning(darkness: 4, speed: 3)
         XCTAssertEqual(try Layout.tuning(try parse("print a.pdf"), base: saved), saved, "the app's setting when not given")

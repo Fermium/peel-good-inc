@@ -119,7 +119,7 @@ enum MCPTools {
         }.joined(separator: "; ")
         return """
         A rule is {name, isEnabled, matchAll, conditions: [{field, op, values: [text], number}], \
-        outcome: {printer, size, fit: fill|fit-page|direct|cover, scale: percent for direct, ink, snap: false to leave barcodes off the dot grid, action: print|review|ask, copies, tag: default|none|{name, color}}}. \
+        outcome: {printer, size, fit: fill|fit-page|direct|cover, scale: percent for direct, ink, snap: false to leave barcodes off the dot grid, cut: full|half|chain|none for tape printers, action: print|review|ask, copies, tag: default|none|{name, color}}}. \
         Outcome fields left out use the default printer and its settings; action review shows the preview. \
         tag default uses the tag in General, none adds no tag; nothing is tagged while General's Finder tag is off. \
         Rules run top to bottom; the first match wins, else Everything else, which always uses the default printer and its settings. \
@@ -162,6 +162,14 @@ enum MCPTools {
         entry(name: "set_printer_settings", title: "Change printer settings",
               description: "Changes one printer's label size, scaling, ink, threshold or alignment, and a Zebra's darkness and print speed for Peel Good's labels." + settingsNote,
               inputSchema: schema(printerProps, required: ["printer"]), annotations: edits(), .settings),
+        entry(name: "add_brother_printer", title: "Add Brother printer",
+              description: "Adds a Brother P-touch tape printer, as Settings > Printers > Add Brother Printer does: target usb for the one on USB (usb/ID for one of several), or its address or host name. Peel Good asks the printer its model, serial and tape (USB status, or SNMP on the network). A printer added over USB and again by address is one printer with both connections. Nothing prints." + settingsNote,
+              inputSchema: schema(["target": ["type": "string", "description": "usb, usb/ID, or an address or host name such as 192.168.1.60."]], required: ["target"]),
+              annotations: MCPToolAnnotations(readOnly: false, destructive: false, idempotent: true, openWorld: true), .settings),
+        entry(name: "remove_brother_printer", title: "Remove Brother printer",
+              description: "Forgets a Brother printer added to Peel Good, by its name, display name or serial number, with its settings here. The printer isn't changed." + settingsNote,
+              inputSchema: schema(["printer": ["type": "string", "description": "Name from list_printers, such as Brother_D5G936714."]], required: ["printer"]),
+              annotations: edits(destructive: true), .settings),
         entry(name: "set_watched_folders", title: "Set watched folders",
               description: "Replaces the folders watched for new labels. Pass an empty list to stop watching." + settingsNote,
               inputSchema: schema(["folders": ["type": "array", "items": ["type": "string"], "description": "Existing folders, absolute or starting with ~."]], required: ["folders"]),
@@ -255,6 +263,12 @@ enum MCPTools {
             return .text(try config().updateSettings(try args.plain()).joined(separator: "\n"))
         case "set_printer_settings":
             return .text(try config().setPrinterSettings(try args.plain()).joined(separator: "\n"))
+        case "add_brother_printer":
+            guard let target = args["target"]?.stringValue else { throw APIError.badRequest("target is required: usb, or the printer's address.", code: "invalid_target") }
+            return .text(AppConfigurator.json(try await config().addBrother(target)))
+        case "remove_brother_printer":
+            guard let name = args["printer"]?.stringValue else { throw APIError.badRequest("printer is required.", code: "invalid_printer") }
+            return .text(try config().removeBrother(name))
         case "set_watched_folders":
             return .text(try config().setWatchedFolders(try args.plain()["folders"] ?? NSNull()).joined(separator: "\n"))
         case "list_rules":

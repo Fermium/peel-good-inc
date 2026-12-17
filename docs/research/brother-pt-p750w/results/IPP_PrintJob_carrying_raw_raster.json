@@ -1,0 +1,24 @@
+{
+  "name": "IPP Print-Job carrying raw raster",
+  "kind": "protocol",
+  "licence": "PWG IPP",
+  "maintenance": "Measured by labelyard (issue #393) on a QL-820NWB; on its PT-P750W port 631 was open but not tested.",
+  "language": "Swift (Peel Good already has an IPP client and server for its virtual printer)",
+  "p750w_support": "[uncertain]",
+  "transports": "IPP on port 631, document-format application/octet-stream.",
+  "status_readback": "On the QL-820NWB: job state completed and job-impressions-completed, which is better than 9100. Not proven on the P750W.",
+  "cut_and_media": "Same raster bytes, so the same cut control.",
+  "two_colour": "No.",
+  "swift_macos_fit": "Good: reuses Sources/PeelGoodApp/Printer/IPP.swift encoding.",
+  "sandbox_app_store": "None.",
+  "peel_good_fit": "An optional transport for the network link once the firmware exposes IPP.",
+  "risks": "Unknown on this model and firmware; would need a test print to confirm.",
+  "verdict": "Later: try it after the 9100 path works, with one test print.",
+  "sources": [
+    "https://github.com/strausmann/labelyard/issues/393",
+    "https://github.com/strausmann/labelyard/blob/main/docs/decisions/0062-confirmed-tape-prints.md"
+  ],
+  "uncertain": [
+    "p750w_support"
+  ]
+}

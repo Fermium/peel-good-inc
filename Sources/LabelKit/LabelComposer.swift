@@ -77,6 +77,12 @@ public struct LabelOptions: Sendable {
     /// Fit codes to the dot grid: scale so the main code's module is whole dots, align it to the dots,
     /// keep quiet zones, prefer bars along the feed, and redraw 2D codes as whole-dot modules.
     public var snapCodes = true
+    /// What a tape printer does between labels and after the last. Composing ignores it.
+    public var cut: Brother.Cut = .default
+    /// On tape, each label is as long as its page (its long side, or the side `rotation` turns along the tape),
+    /// times `scalePercent` in Direct: `size` gives only the tape. Pages of different lengths then print as one
+    /// strip, with cuts between them (#39).
+    public var tapeLengthFromPage = false
 
     public init() {}
 }
@@ -141,6 +147,9 @@ public struct Placement: Sendable {
 public struct ComposedLabel {
     /// The source page, for vector output to printers that aren't 1-bit.
     public let page: SourcePage
+    /// The size it was composed at: the size asked for, except a tape label that Direct made longer so the
+    /// whole design prints (`TapeFit`).
+    public let size: LabelSize
     public let placement: Placement
     /// The label as it will print: 0 or 255 per pixel at the printer's resolution.
     public let bitmap: GrayBitmap
@@ -222,6 +231,19 @@ public enum LabelComposer {
     }
 
     static func compose(_ page: SourcePage, _ o: LabelOptions, redraw: Bool) throws -> ComposedLabel {
+        var o = o
+        if o.tapeLengthFromPage, let tape = o.size.tapeMM {
+            let p = page.bounds.size
+            let along: CGFloat = switch o.rotation {
+            case .auto: max(p.width, p.height)
+            case .none: p.height
+            case .cw, .ccw: p.width
+            }
+            let scale = o.fit == .direct ? o.scalePercent / 100 : 1
+            let mm = min(max((Double(along) * 25.4 / 72 * scale * 10).rounded() / 10, Brother.lengthMM.lowerBound), Brother.lengthMM.upperBound)
+            o.size = LabelSize(width: o.size.width, height: o.size.height + (mm - tape.length) / 25.4,
+                               mediaName: "tape_\(LabelSize.format(tape.width))x\(LabelSize.format(mm))mm")
+        }
         let mm: CGFloat = 72 / 25.4
         let dots = CGFloat(o.dpi) / 72
         // The checks below look at each dot's neighbours.
@@ -231,7 +253,7 @@ public enum LabelComposer {
         let expected = crop.barcodes.filter { crop.rect.intersects($0.rect) }
         let geometry = expected.compactMap { CodeFit.measure($0, on: page) }
         let primary = o.snapCodes ? CodeFit.primary(geometry) : nil
-        let target = o.size.points
+        var target = o.size.points
         let plainCrop = crop.rect
         if o.snapCodes && !geometry.isEmpty && !asIs && !direct {
             // Quiet zones grow the crop, which shrinks the label: only within snapping's 5%.
@@ -300,8 +322,18 @@ public enum LabelComposer {
                                          floor: CGFloat(p.isLinear ? CodeFit.minLinear : CodeFit.minGrid), baseline: unsnapped)
         }
 
+        var offset = CGPoint(x: o.nudgeMM.x * mm, y: -o.nudgeMM.y * mm)
+        var size = o.size
+        var tapeNotes: [String] = []
+        if direct, let tape = o.size.tapeMM {
+            let fitted = TapeFit.fit(ink: crop.ink, placement: Placement(crop: c, rotated: rotated, counterClockwise: o.rotation == .ccw,
+                                                                          scale: scale, offset: offset, target: target),
+                                     size: o.size, tape: tape, dpi: o.dpi)
+            (scale, offset, size, tapeNotes) = (fitted.scale, fitted.offset, fitted.size, fitted.notes)
+            target = size.points
+        }
         var placement = Placement(crop: c, rotated: rotated, counterClockwise: o.rotation == .ccw, scale: scale,
-                                  offset: CGPoint(x: o.nudgeMM.x * mm, y: -o.nudgeMM.y * mm), target: target)
+                                  offset: offset, target: target)
         if let p = primary { placement.offset = CodeFit.snappedOffset(placement, point: p.origin, dotsPerPoint: dots) }
         var bitmap = GrayBitmap.render(
             width: Int((target.width * dots).rounded()), height: Int((target.height * dots).rounded())
@@ -337,7 +369,8 @@ public enum LabelComposer {
             } else {
                 threshold(&b, level: level)
             }
-            return (b, expected.isEmpty ? [] : BarcodeReader.read(b))
+            // The bitmap is the band; the tape's unprinted edges around it are white too.
+            return (b, expected.isEmpty ? [] : BarcodeReader.read(b, quietZone: Int((size.tapeEdgePoints * dots).rounded())))
         }
         func scanCount(_ found: [Barcode]) -> Int { expected.filter { e in found.contains { $0.payload == e.payload } }.count }
 
@@ -358,7 +391,9 @@ public enum LabelComposer {
         let reports = geometry.map { g in
             let n = redrawnDots[g.code.payload]
             return CodeFit.report(g, moduleDots: n.map(Double.init) ?? Double(g.narrow * scale * dots), rotated: rotated,
-                                  redrawn: n != nil, placed: CGSize(width: cw * scale, height: ch * scale), dpi: o.dpi)
+                                  redrawn: n != nil, placed: CGSize(width: cw * scale, height: ch * scale), dpi: o.dpi,
+                                  tape: size.tapeMM, direct: direct,
+                                  decodes: scannable.contains { $0.payload == g.code.payload })
         }
 
         let thin = ink == .crisp ? oneDotFeatures(bitmap) : 0
@@ -370,6 +405,7 @@ public enum LabelComposer {
         warnings += reports.compactMap(\.message)
         // Fill label trims to the ink, so only ink cut off counts; its white padding may run off with the nudge.
         let clip = Clip(drawn: (o.fit == .fill ? crop.ink.intersection(c) : c).applying(placement.transform), on: target)
+        warnings += tapeNotes
         if direct {
             let inkClip = Clip(drawn: crop.ink.applying(placement.transform), on: target)
             if !inkClip.isEmpty { warnings.append("At this size the design doesn't fit: \(inkClip) of it is cut off") }
@@ -378,7 +414,7 @@ public enum LabelComposer {
             warnings.append("Shrunk to \(Int(scale * 100))%, so small text may be hard to read")
         }
 
-        return ComposedLabel(page: page, placement: placement, bitmap: bitmap, ink: ink, smoothGray: smoothGray, crop: crop, rotated: rotated,
+        return ComposedLabel(page: page, size: size, placement: placement, bitmap: bitmap, ink: ink, smoothGray: smoothGray, crop: crop, rotated: rotated,
                              scale: scale, fit: o.fit, clip: clip, oneDotFeatures: thin, expectedCodes: expected,
                              scannableCodes: scannable, codeReports: reports, codeAreas: codeAreas, warnings: warnings)
     }

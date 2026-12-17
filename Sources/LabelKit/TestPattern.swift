@@ -9,6 +9,95 @@ public enum TestPattern {
     /// A label-sized page: border 2 mm in, centre rulers with mm ticks, a QR code, a Code 128 barcode,
     /// a Data Matrix and a title. Shows offset (border distance per edge), scale (ruler) and scan quality
     /// for each kind of code.
+    /// A tape label, drawn along the tape and turned onto the label as it prints so it reads with the tape:
+    /// a border 1 mm in, the title, and a ruler with mm ticks along the length. `ramp` adds 0 to 100 % gray
+    /// under the title, for the step wedge and the ink sample.
+    public enum Ramp: Sendable { case none, smooth, dots }
+
+    /// The 4 × 4 ordered dither: a cell is black where its threshold is below the gray's darkness.
+    static let bayer: [[Double]] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map { $0.map { ($0 + 0.5) / 16 } }
+
+    public static func tape(size: LabelSize, title: String, ramp: Ramp = .none) -> SourcePage {
+        let page = CGRect(origin: .zero, size: size.points)
+        // Along the tape: as long as the label is high, as wide as it is wide.
+        let r = CGRect(x: 0, y: 0, width: page.height, height: page.width)
+        return SourcePage(size: page.size) { ctx in
+            let mm: CGFloat = 72 / 25.4
+            // Clockwise onto the label, as the composer turns a landscape page.
+            ctx.translateBy(x: 0, y: page.height)
+            ctx.rotate(by: -.pi / 2)
+            ctx.setStrokeColor(gray: 0, alpha: 1)
+            ctx.setFillColor(gray: 0, alpha: 1)
+            ctx.setLineWidth(0.6)
+            ctx.stroke(r.insetBy(dx: 1 * mm, dy: 1 * mm))
+            let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, min(9, r.height * 0.28), nil)!
+            func text(_ string: String, _ f: CTFont, at point: CGPoint, maxWidth: CGFloat) {
+                let attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): f,
+                                                            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)]
+                var line = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: attrs))
+                if CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) > maxWidth,
+                   let ellipsis = Optional(CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attrs))),
+                   let cut = CTLineCreateTruncatedLine(line, Double(maxWidth), .end, ellipsis) {
+                    line = cut
+                }
+                ctx.textPosition = point
+                CTLineDraw(line, ctx)
+            }
+            // "Brother PT-P750W, 24 × 50 mm tape": the printer, then the size underneath.
+            let parts = title.components(separatedBy: ", ")
+            let titleY = r.maxY - 1.8 * mm - CTFontGetAscent(font)
+            text(parts[0], font, at: CGPoint(x: 2.5 * mm, y: titleY), maxWidth: r.width - 5 * mm)
+            var textBottom = titleY - CTFontGetDescent(font)
+            if parts.count > 1 {
+                let second = CTFontCreateUIFontForLanguage(.system, min(6.5, r.height * 0.2), nil)!
+                let y = titleY - CTFontGetDescent(font) - CTFontGetAscent(second) - 0.6 * mm
+                text(parts.dropFirst().joined(separator: ", "), second, at: CGPoint(x: 2.5 * mm, y: y), maxWidth: r.width - 5 * mm)
+                textBottom = y - CTFontGetDescent(second)
+            }
+            // The ramp between the text and the ruler (its numbers reach about 3.5 mm up), when there's room.
+            let rampTop = textBottom - 0.6 * mm, rampBottom = 4.2 * mm
+            if ramp != .none, rampTop - rampBottom >= 1 * mm {
+                let band = CGRect(x: 2.5 * mm, y: rampBottom, width: r.width - 5 * mm, height: min(rampTop - rampBottom, 3 * mm))
+                let steps = 10
+                for i in 0..<steps {
+                    let darkness = CGFloat(i) / CGFloat(steps - 1)
+                    let cell = CGRect(x: band.minX + band.width * CGFloat(i) / CGFloat(steps), y: band.minY,
+                                      width: band.width / CGFloat(steps), height: band.height)
+                    if ramp == .smooth {
+                        ctx.setFillColor(gray: 1 - darkness, alpha: 1)
+                        ctx.fill(cell)
+                    } else {
+                        // Dithered here, in 180 dpi dots, so it prints as a ramp whatever the ink: Crisp would turn
+                        // smooth gray into black and white halves.
+                        let dot: CGFloat = 72 / 180
+                        ctx.setFillColor(gray: 0, alpha: 1)
+                        var y = (cell.minY / dot).rounded(.up) * dot
+                        while y + dot <= cell.maxY + 0.001 {
+                            var x = (cell.minX / dot).rounded(.up) * dot
+                            while x + dot <= cell.maxX + 0.001 {
+                                let i = Int((x / dot).rounded()) % 4, j = Int((y / dot).rounded()) % 4
+                                if Double(darkness) > bayer[j][i] { ctx.fill(CGRect(x: x, y: y, width: dot, height: dot)) }
+                                x += dot
+                            }
+                            y += dot
+                        }
+                    }
+                }
+                ctx.setFillColor(gray: 0, alpha: 1)
+            }
+            // The ruler along the bottom edge, from the border: ticks every mm, numbers every 10.
+            ctx.setLineWidth(0.4)
+            let small = CTFontCreateUIFontForLanguage(.system, min(5, r.height * 0.16), nil)!
+            let base = 1 * mm
+            for x in stride(from: base, through: r.width - base, by: mm) {
+                let tick = Int(((x - base) / mm).rounded())
+                let h: CGFloat = tick % 10 == 0 ? 2.5 : tick % 5 == 0 ? 1.7 : 1
+                ctx.strokeLineSegments(between: [CGPoint(x: x, y: base), CGPoint(x: x, y: base + h * mm)])
+                if tick % 10 == 0 && tick > 0 && x < r.width - 4 * mm { text("\(tick)", small, at: CGPoint(x: x + 0.4 * mm, y: base + 1.2 * mm), maxWidth: 5 * mm) }
+            }
+        }
+    }
+
     public static func page(size: LabelSize, title: String) -> SourcePage {
         let r = CGRect(origin: .zero, size: size.points)
         return SourcePage(size: r.size) { ctx in

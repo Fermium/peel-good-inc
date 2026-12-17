@@ -25,6 +25,7 @@ A small, simple, delightful Mac menu bar app that prints your labels instantly. 
 - MCP Server to use the printer through AI clients as well as use AI to automatically configure and test the app.
 - Common label sizes: 4 × 6, 4 × 8, 4 × 4, 4 × 3, 4 × 2, 3 × 5, 3 × 3, 3 × 2, 2.5 × 1.5, 2.25 × 2.25, 2.25 × 1.25 and 2 × 2 in, metric rolls such as 100 × 150 mm, and custom sizes.
 - Prints to Zebra printers on USB or your network in ZPL, no driver needed.
+- Prints to Brother P-touch tape printers (PT-P750W and more) on USB or your network, no driver needed.
 - Watches a folder for new files.
 - Prints from S3 buckets, HTTPS URLs and Server-Sent Events streams, optionally using end-to-end encryption.
 - After printing it can tag the file in Finder, rename it, move it or put it in the Trash, so you always know which labels are done.
@@ -98,6 +99,22 @@ When it starts, *Peel Good Inc.* looks for Zebra printers on USB and your networ
 
 Tested on a Zebra GX420t.
 
+## Brother P-touch tape printers
+
+macOS has no driver for Brother's P-touch tape printers. *Peel Good Inc.* sends them Brother's own raster commands over USB, or over Wi-Fi to port 9100 with SNMP for status. A printer on both shows up once, matched by serial number.
+
+- Sizes follow the tape that's loaded, such as 24 × 50 mm; another tape width is refused, and the job never goes to another printer.
+- `-s 18mm` (the tape width alone) makes each label as long as its page, so stickers of different lengths print as one strip with half cuts between them: `peelgood print -p Brother_D5G936714 -s 18mm --fit direct --crop none --ink crisp --cut half front.pdf back.pdf`.
+- With Direct, a design drawn on the whole tape keeps its ink: ink outside the band the head prints (15.8 mm of 18 mm tape, 7.1 mm of 9 mm) moves into it, and only ink wider than the band is shrunk; ink within 2 mm of an end, which the printer leaves blank, makes the label that much longer.
+- A preview or dry run can show a label on tape that isn't loaded, such as 9 mm while 18 mm is in; printing it needs that tape.
+- Print on the Brother printer Peel Good adds, not the Mac's AirPrint queue for it (`Brother_PT_P750W`): AirPrint dithers the label again, adds its own margins and can't half cut, and Peel Good says so when it's chosen.
+- Cutting per printer or rule: cut each label off, keep labels on one strip with peel lines between them, leave the last label in the printer so the next job doesn't waste blank tape, or don't cut at all.
+- Files that carry their own print settings ([Peel Good label metadata](docs/label-print-metadata.md), as Millet's tape labels do) print with no options: `peelgood print -p Brother_D5G936714 front.pdf back.pdf`. Options you type win over the file, and the file wins over rules. `peelgood info file.pdf` shows what a file carries, and `--no-file-settings` ignores it.
+- Add one in Settings → Printers → Add Brother Printer, with the MCP tool `add_brother_printer`, `POST /v1/printers/brother`, or `peelgood add-brother usb` (or an address). Remove it the same way.
+- To keep it reachable on Wi-Fi, set Auto power off to Off in Brother's P-touch Utility; it can't be woken over the network.
+
+Tested on a PT-P750W. The PT-E550W, P710BT, P900 series, P700, H500 and E500 follow Brother's documentation or tested open source libraries and are marked not tested yet ([details](docs/research/brother-pt-p750w/MODELS.md)).
+
 ## Install
 
 ```sh
@@ -168,6 +185,7 @@ For Claude Desktop, copy the config from Settings → API.
 ```
 peelgood print [options] file...
 peelgood preview [options] file...
+peelgood info file...
 peelgood doctor
 peelgood help [command]
 ```
@@ -175,6 +193,7 @@ peelgood help [command]
 ```
 print      Print to the default label printer.
 preview    Write the label PDF and PNGs. Nothing is printed.
+info       Show the print settings saved in files.
 doctor     Check printers, CUPS and the app.
 help       Show options for a command.
 

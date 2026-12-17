@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root { --ground: #0b0b0d; --ink: #f4f4f5; --dim: rgba(244,244,245,.62); --red: #ff4b3a; --font: -apple-system, "SF Pro Display", system-ui, "Helvetica Neue", sans-serif; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: var(--font); color: var(--ink); background: var(--ground); }
+      .clip { position: absolute; }
+      .scene { left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+      .solid { background: var(--ground); }
+
+      /* ---------- videos (one untimed wrapper) ---------- */
+      #vids { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      #vids video { display: block; opacity: 0; }
+      #v-a { left: 0; top: 0; width: 1920px; height: 1080px; }
+      #v-b { left: 860px; top: 20px; width: 1040px; height: 1040px; border-radius: 26px; }
+      #v-c { left: 702px; top: 262px; width: 1168px; height: 730px; border-radius: 18px; }
+
+      /* ---------- scene 1: the problem (classes only, this subtree is cloned into the shards) ---------- */
+      .s1in { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--ground); overflow: hidden; transform-origin: 1010px 560px; }
+      .big { position: absolute; left: 0; width: 1920px; text-align: center; font-weight: 800; letter-spacing: -0.045em; line-height: 1.02; }
+      .big span { display: inline-block; white-space: pre; }
+      .t1 { top: 268px; font-size: 172px; }
+      .t2 { top: 330px; font-size: 400px; }
+      .t3 { top: 62px; font-size: 104px; }
+      .desk { position: absolute; left: 110px; top: 1012px; width: 1700px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); }
+      .mon { position: absolute; left: 230px; top: 236px; width: 1130px; height: 690px; border-radius: 30px; background: #1d1d22; padding: 16px; box-shadow: 0 0 0 2px rgba(255,255,255,.14), 0 40px 90px rgba(0,0,0,.6); }
+      .neck { position: absolute; left: 725px; top: 926px; width: 140px; height: 70px; background: linear-gradient(#26262c, #1a1a1f); }
+      .base { position: absolute; left: 615px; top: 992px; width: 360px; height: 20px; border-radius: 10px 10px 4px 4px; background: #2b2b32; }
+      .scr { position: relative; width: 1098px; height: 658px; border-radius: 16px; overflow: hidden; background: linear-gradient(140deg, #3d6a86 0%, #56618f 45%, #8c6f8d 100%); }
+      .mbar { position: absolute; left: 0; top: 0; width: 100%; height: 34px; background: rgba(255,255,255,.28); display: flex; align-items: center; gap: 22px; padding: 0 18px; }
+      .mbar i { display: block; height: 9px; border-radius: 5px; background: rgba(20,20,30,.6); }
+      .mbar .dot { width: 15px; height: 15px; border-radius: 50%; }
+      .mbar .sp { flex: 1; background: none; }
+      .win { position: absolute; border-radius: 16px; background: #f2f2f4; color: #1b1b1f; box-shadow: 0 24px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.18); overflow: hidden; }
+      .wbar { height: 44px; background: #e2e2e6; display: flex; align-items: center; padding: 0 16px; gap: 9px; font-size: 20px; font-weight: 600; }
+      .wbar b { display: block; width: 14px; height: 14px; border-radius: 50%; background: #c4c4ca; }
+      .wbar em { font-style: normal; flex: 1; text-align: center; margin-right: 60px; }
+      .dlg { left: 70px; top: 76px; width: 640px; height: 452px; }
+      .dbody { display: flex; gap: 34px; padding: 30px 34px 0; }
+      .mini { position: relative; flex: none; width: 170px; height: 238px; background: #fff; border: 2px solid #111; }
+      .mini .h { height: 34px; background: #111; }
+      .mini .l { height: 7px; margin: 9px 12px 0; background: #9a9aa2; border-radius: 2px; }
+      .mini .l.s { width: 60px; }
+      .mini .l.k { background: #1b1b1f; height: 9px; width: 96px; }
+      .mini .bc { height: 56px; margin: 12px 12px 0; background: repeating-linear-gradient(90deg, #111 0 3px, #fff 3px 5px, #111 5px 6px, #fff 6px 10px, #111 10px 14px, #fff 14px 16px); }
+      .mini .qr { position: absolute; left: 12px; bottom: 10px; width: 40px; height: 40px; background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 10px 10px; border: 3px solid #111; }
+      .flds { flex: 1; display: flex; flex-direction: column; gap: 18px; font-size: 21px; }
+      .fld { display: flex; align-items: center; justify-content: space-between; }
+      .fld u { text-decoration: none; display: block; width: 216px; padding: 9px 14px; border-radius: 9px; background: #fff; box-shadow: inset 0 0 0 1.5px #c9c9d0; font-weight: 600; }
+      .pbar { position: absolute; left: 34px; bottom: 44px; width: 300px; height: 10px; border-radius: 5px; background: #d3d3d9; overflow: hidden; }
+      .pbar i { display: block; width: 100%; height: 100%; background: #2f7bf6; transform-origin: left center; }
+      .btns { position: absolute; right: 30px; bottom: 26px; display: flex; gap: 14px; }
+      .btn { width: 122px; height: 46px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1.5px #c9c9d0; font-size: 21px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+      .btn.go { background: #2f7bf6; color: #fff; box-shadow: none; }
+      .alert { width: 440px; height: 178px; padding: 26px 26px 0 26px; display: flex; gap: 20px; }
+      .alert .bang { flex: none; width: 64px; height: 64px; border-radius: 50%; background: #e5352b; color: #fff; font-size: 44px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+      .alert h4 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+      .alert p { font-size: 20px; margin-top: 6px; color: #55555e; line-height: 1.2; }
+      .alert .btn { position: absolute; right: 22px; bottom: 20px; width: 96px; height: 40px; }
+      .cur { position: absolute; left: 0; top: 0; width: 30px; height: 44px; }
+      .prn { position: absolute; left: 1450px; top: 770px; width: 380px; height: 242px; border-radius: 26px 26px 14px 14px; background: linear-gradient(#3a3a43, #26262d); box-shadow: 0 0 0 2px rgba(255,255,255,.12), 0 30px 60px rgba(0,0,0,.5); }
+      .prn .slot { position: absolute; left: 60px; top: 14px; width: 260px; height: 12px; border-radius: 6px; background: #0c0c0f; }
+      .prn .led { position: absolute; right: 34px; bottom: 34px; width: 20px; height: 20px; border-radius: 50%; background: #56d364; }
+      .prn .key { position: absolute; left: 34px; bottom: 30px; width: 90px; height: 28px; border-radius: 14px; background: rgba(255,255,255,.12); }
+      .lab { position: absolute; left: 1540px; top: 782px; width: 200px; height: 226px; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+      .lab .mini { position: absolute; border: 2px solid #111; }
+      .lab .cross { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+      .rage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: radial-gradient(ellipse at 50% 55%, rgba(255,40,30,0) 30%, rgba(255,40,30,.5) 100%); }
+
+      /* ---------- scene 2: smash ---------- */
+      #cracks { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; filter: drop-shadow(0 0 4px rgba(255,255,255,.55)) drop-shadow(1px 2px 0 rgba(0,0,0,.55)); }
+      #cracks line { stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+      #flash { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #fff; opacity: 0; }
+      #shards { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; }
+      .shard { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; will-change: transform; }
+      .shard svg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      .bit { position: absolute; left: 0; top: 0; background: #e9f1ff; opacity: 0; }
+
+      /* ---------- shared caption type ---------- */
+      .h1 { font-weight: 800; letter-spacing: -0.04em; line-height: 1.04; }
+      .capl { position: absolute; left: 80px; width: 560px; font-size: 76px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.04; text-shadow: 0 2px 30px rgba(0,0,0,.6); }
+
+      /* scene 3 + end */
+      .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+      #s3 { background: #000; gap: 34px; }
+      #s3 img { width: 250px; height: 250px; display: block; }
+      #i-pre { font-size: 70px; font-weight: 600; letter-spacing: -0.02em; color: var(--dim); }
+      #i-word { font-size: 170px; }
+
+      /* scene 4 */
+      #scrim4 { position: absolute; left: 0; top: 0; width: 760px; height: 1080px; background: linear-gradient(90deg, rgba(6,6,10,.9) 0, rgba(6,6,10,.8) 360px, rgba(6,6,10,.35) 600px, rgba(6,6,10,0) 100%); }
+      #ring4 { position: absolute; left: 1411px; top: -25px; width: 92px; height: 92px; border-radius: 50%; border: 6px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.35), inset 0 0 0 2px rgba(0,0,0,.35); opacity: 0; }
+
+      /* scene 5 */
+      #s5 { gap: 0; }
+      .line5 { font-size: 84px; }
+      #brandrow { margin-top: 72px; display: grid; grid-template-columns: repeat(4, 372px); gap: 22px; }
+      .brand { height: 150px; border-radius: 22px; background: #fff; color: #111114; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+      .brand.dark { background: #1b1b20; color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); }
+      .brand img { display: block; max-width: 310px; max-height: 96px; }
+      .brandtail { grid-column: 1 / -1; text-align: center; font-size: 40px; font-weight: 500; color: var(--dim); letter-spacing: -0.01em; }
+
+      /* scene 6 */
+      #cap6 { position: absolute; left: 70px; top: 64px; width: 750px; font-size: 62px; }
+      #ink6 { position: absolute; left: 70px; top: 436px; width: 720px; height: 574px; border-radius: 20px; overflow: hidden; background: #ececec; box-shadow: 0 0 0 2px rgba(255,255,255,.14); }
+      #ink6 img { position: absolute; left: -98px; top: -190px; width: 1866px; max-width: none; }
+
+      /* scene 7 */
+      #t7 { position: absolute; left: 70px; top: 64px; font-size: 92px; white-space: nowrap; }
+      #list7 { position: absolute; left: 70px; top: 290px; width: 590px; display: flex; flex-direction: column; gap: 44px; }
+      .it7 { font-size: 58px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; padding-left: 34px; border-left: 8px solid #fff; }
+      .shot { position: absolute; opacity: 0; }
+      #shot-b { left: 786px; top: 232px; height: 820px; }
+      #shot-c { left: 730px; top: 236px; width: 1120px; height: 800px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 82%, transparent 100%); mask-image: linear-gradient(#000 82%, transparent 100%); }
+      #shot-c img { position: absolute; left: 0; top: -40px; width: 1120px; max-width: none; }
+
+      /* end */
+      #end { gap: 30px; }
+      #end img { width: 210px; height: 210px; display: block; }
+      #e-word { font-size: 132px; }
+      #e-tag { font-size: 68px; font-weight: 700; letter-spacing: -0.03em; }
+      #e-sub { font-size: 50px; font-weight: 500; letter-spacing: -0.02em; color: var(--dim); }
+      #e-url { margin-top: 14px; font-size: 52px; font-weight: 700; color: #0b0b0d; background: var(--ink); padding: 18px 54px; border-radius: 999px; }
+
+      #fade { left: 0; top: 0; width: 1920px; height: 1080px; background: var(--ground); opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="45.0" data-width="1920" data-height="1080">
+
+      <!-- footage: untimed wrapper, each video timed on its own -->
+      <div id="vids">
+        <video id="v-a" class="clip" src="assets/a2.mp4" data-start="12.5" data-duration="6.2" data-track-index="1" muted playsinline></video>
+        <video id="v-b" class="clip" src="assets/b2.mp4" data-start="24.4" data-duration="6.5" data-track-index="1" muted playsinline></video>
+        <video id="v-c" class="clip" src="assets/c2.mp4" data-start="31.4" data-duration="4.4" data-track-index="1" muted playsinline></video>
+      </div>
+
+      <!-- 1. the problem -->
+      <div id="s1" class="clip scene" data-start="0" data-duration="8.4" data-track-index="2">
+        <div id="shake" style="position:absolute;left:0;top:0;width:1920px;height:1080px">
+          <div id="s1in" class="s1in">
+            <div id="mock" data-layout-ignore>
+              <div class="desk"></div>
+              <div class="neck"></div><div class="base"></div>
+              <div class="mon"><div class="scr" id="scr">
+                <div class="mbar"><i class="dot"></i><i style="width:54px"></i><i style="width:34px"></i><i style="width:40px"></i><i style="width:46px"></i><i class="sp"></i><i style="width:22px"></i><i style="width:22px"></i><i style="width:70px"></i></div>
+                <div class="win dlg">
+                  <div class="wbar"><b></b><b></b><b></b><em>Print</em></div>
+                  <div class="dbody">
+                    <div class="mini"><div class="h"></div><div class="l k"></div><div class="l"></div><div class="l s"></div><div class="bc"></div><div class="l s"></div><div class="qr"></div></div>
+                    <div class="flds">
+                      <div class="fld">Printer <u>Label printer</u></div>
+                      <div class="fld">Paper <u>Letter</u></div>
+                      <div class="fld">Scale <u>100%</u></div>
+                      <div class="fld">Copies <u>1</u></div>
+                    </div>
+                  </div>
+                  <div class="pbar" id="pbar"><i id="pfill"></i></div>
+                  <div class="btns"><div class="btn">Cancel</div><div class="btn go" id="gobtn">Print</div></div>
+                </div>
+                <div id="alerts"></div>
+                <svg class="cur" id="cur" viewBox="0 0 30 44"><path d="M2 2v32l8-7 6 14 6-3-6-13h11z" fill="#111" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+              </div></div>
+              <!-- wrong labels come out of a generic printer -->
+              <div class="lab" id="lab1"><div class="mini" style="left:8px;top:8px;transform:scale(.3) rotate(90deg);transform-origin:0 0;margin-left:74px"><div class="h"></div><div class="l k"></div><div class="l"></div><div class="l s"></div><div class="bc"></div><div class="l s"></div><div class="qr"></div></div></div>
+              <div class="lab" id="lab2"><div class="mini" style="left:-150px;top:-260px;transform:scale(3.4);transform-origin:0 0"><div class="h"></div><div class="l k"></div><div class="l"></div><div class="l s"></div><div class="bc"></div><div class="l s"></div><div class="qr"></div></div></div>
+              <div class="lab" id="lab3"><div class="mini" style="left:112px;top:30px;transform:rotate(-17deg) scale(1.05)"><div class="h"></div><div class="l k"></div><div class="l"></div><div class="l s"></div><div class="bc"></div><div class="l s"></div><div class="qr"></div></div></div>
+              <div class="lab" id="lab4"><div class="mini" style="left:-96px;top:96px;transform:rotate(180deg) scale(1.3)"><div class="h"></div><div class="l k"></div><div class="l"></div><div class="l s"></div><div class="bc"></div><div class="l s"></div><div class="qr"></div></div></div>
+              <div class="prn"><div class="slot"></div><div class="key"></div><div class="led" id="led"></div></div>
+            </div>
+            <div class="rage" id="rage"></div>
+            <div class="big t1" id="t1">You can't run an<br />e-commerce shop<br />on a Mac.</div>
+            <div class="big t2" id="t2">Why?</div>
+            <div class="big t3" id="t3">It just won't print the labels.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. introducing -->
+      <div id="s3" class="clip scene center" data-start="9.6" data-duration="2.9" data-track-index="3">
+        <div id="i-pre">Introducing</div>
+        <img id="i-icon" src="assets/icon.png" alt="" />
+        <div class="h1" id="i-word">Peel Good Inc.</div>
+      </div>
+
+      <!-- 2. smash (sits above the intro so the last shards fall across it) -->
+      <div id="smash" class="clip scene" data-start="7.8" data-duration="2.3" data-track-index="4" data-layout-allow-overflow>
+        <div id="shards" data-layout-allow-overflow></div>
+        <svg id="cracks" data-layout-allow-overflow viewBox="0 0 1920 1080"></svg>
+        <div id="bits"></div>
+        <div id="flash"></div>
+      </div>
+
+      <!-- 4. menu bar -->
+      <div id="s4" class="clip scene" data-start="12.5" data-duration="6.2" data-track-index="5">
+        <div id="scrim4"></div>
+        <div id="ring4"></div>
+        <div class="capl" id="cap4a" style="top:330px">A native macOS label printing app.</div>
+        <div class="capl" id="cap4b" style="top:330px">It sits unintrusively in your menu bar.</div>
+      </div>
+
+      <!-- 5. printers -->
+      <div id="s5" class="clip scene solid center" data-start="18.7" data-duration="5.7" data-track-index="5">
+        <div class="h1 line5" id="l5a">Supports AirPrint printers and native ZPL<br />Zebra printers over USB and Ethernet</div>
+        <!-- PRINTER BRAND GRID: filled from PRINTER_BRANDS in the script below -->
+        <div id="brandrow"></div>
+      </div>
+
+      <!-- 6. fit and align -->
+      <div id="s6" class="clip scene" data-start="24.4" data-duration="6.5" data-track-index="5">
+        <div class="h1" id="cap6">Automatically zooms and aligns your labels to the printhead for flawless printing.</div>
+        <div id="ink6"><img src="assets/ink-modes.png" alt="" /></div>
+      </div>
+
+      <!-- 7. rules -->
+      <div id="s7" class="clip scene" data-start="30.9" data-duration="9.7" data-track-index="5">
+        <div class="h1" id="t7">Advanced rules print automatically</div>
+        <div id="list7">
+          <div class="it7" id="it7a">from watched folders</div>
+          <div class="it7" id="it7b">from a server</div>
+          <div class="it7" id="it7c">from local apps and AI agents, using MCP</div>
+        </div>
+        <img class="shot" id="shot-b" src="assets/remote.png" alt="" />
+        <div class="shot" id="shot-c"><img src="assets/api.png" alt="" /></div>
+      </div>
+
+      <!-- 8. end card -->
+      <div id="end" class="clip scene solid center" data-start="40.6" data-duration="4.4" data-track-index="5">
+        <img id="e-icon" src="assets/icon.png" alt="" />
+        <div class="h1" id="e-word">Peel Good Inc.</div>
+        <div id="e-tag">Label printing for the 21st century</div>
+        <div id="e-sub">Free and open source for Mac</div>
+        <div id="e-url">fermium.ltd.uk/apps</div>
+      </div>
+
+      <div id="fade" class="clip" data-start="0" data-duration="45.0" data-track-index="6"></div>
+    </div>
+
+    <script>
+      /* ============================================================
+         PRINTER BRAND GRID (storyboard step 5), four cells per row, in this order.
+         Add a brand by adding an object to this array.
+           name   brand name: alt text for a logo, or the visible text when there is no logo
+           logo   official logo file in assets/logos/verified/ (leave out to set the name in plain bold type)
+           w      displayed logo width in px (max 310); tune so all logos look the same size
+           plate  "light" (default, white plate for dark or coloured logos) or
+                  "dark" (for logos that only exist in white)
+         Logos are trademarks of their owners; see README.md.
+         PRINTER_BRANDS_TAIL is optional smaller text under the grid ("" hides it).
+         Only list brands the owner has verified.
+         ============================================================ */
+      const PRINTER_BRANDS = [
+        { name: "Zebra", logo: "assets/logos/verified/zebra.svg", w: 236 },
+        { name: "MUNBYN", logo: "assets/logos/verified/munbyn.svg", w: 310 },
+        { name: "Rollo" }, // no clean official logo file could be fetched, so plain text
+        { name: "Brother", logo: "assets/logos/verified/brother.svg", w: 200, plate: "dark" },
+        { name: "Phomemo", logo: "assets/logos/verified/phomemo.png", w: 290 },
+        { name: "Star Micronics", logo: "assets/logos/verified/star-micronics.png", w: 190 },
+        { name: "FreeX", logo: "assets/logos/verified/freex.png", w: 250 },
+        { name: "KNAON", logo: "assets/logos/verified/knaon.png", w: 270 },
+      ];
+      const PRINTER_BRANDS_TAIL = "";
+
+      window.__timelines = window.__timelines || {};
+      // "tl" holds the whole film on its own clock (T). The registered timeline plays it through
+      // once with the holds listed in HOLDS: film time = T + 0.6 after T = 2.0 and T + 1.5 after T = 22.3.
+      // A second hold of 0.9 s at T = 22.3 gives the printers beat more reading time.
+      const HOLDS = [[2.0, 0.6], [22.3, 0.9]], T_END = 43.5;
+      const tl = gsap.timeline({ paused: true });
+      const $ = (s) => document.querySelector(s);
+      const NS = "http://www.w3.org/2000/svg";
+      // fixed-seed random so every render is identical
+      function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+      const rnd = mulberry32(20261210);
+      const rr = (a, b) => a + (b - a) * rnd();
+      function splitWords(el) {
+        const out = [];
+        [...el.childNodes].forEach((n) => {
+          if (n.nodeType !== 3) return;
+          const frag = document.createDocumentFragment();
+          n.textContent.trim().split(/\s+/).forEach((w, i, arr) => { const s = document.createElement("span"); s.textContent = w + (i < arr.length - 1 ? " " : ""); frag.appendChild(s); out.push(s); });
+          el.replaceChild(frag, n);
+        });
+        return out;
+      }
+
+      /* ---------------- 1. kinetic text + the failing print ---------------- */
+      const SHAKE0 = 5.4, HIT1 = 7.25, HIT2 = 7.55, BREAK = 7.8;
+      const w1 = splitWords($("#t1")), w3 = splitWords($("#t3"));
+      gsap.set(["#mock", "#t2", "#rage"], { opacity: 0 });
+      tl.from(w1, { opacity: 0, scale: 1.7, y: 50, duration: 0.3, ease: "back.out(1.7)", stagger: 0.085 }, 0.15);
+      tl.to("#t1", { scale: 0.86, opacity: 0, duration: 0.2, ease: "power2.in" }, 2.1);
+      tl.set("#t2", { opacity: 1 }, 2.34);
+      tl.from("#t2", { scale: 0.2, rotation: -8, duration: 0.5, ease: "elastic.out(1, 0.45)" }, 2.34);
+      tl.to("#t2", { scale: 1.5, opacity: 0, duration: 0.18, ease: "power2.in" }, 3.12);
+      tl.from(w3, { opacity: 0, y: 44, duration: 0.3, ease: "back.out(1.6)", stagger: 0.06 }, 3.24);
+      tl.fromTo("#mock", { y: 150, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 3.45);
+      // cursor clicks Print, the job runs, then it goes wrong
+      gsap.set("#cur", { x: 880, y: 590 });
+      gsap.set("#pbar", { opacity: 0 }); gsap.set("#pfill", { scaleX: 0 });
+      tl.to("#cur", { x: 632, y: 498, duration: 0.5, ease: "power2.inOut" }, 3.75);
+      tl.to("#gobtn", { scale: 0.92, duration: 0.07, yoyo: true, repeat: 1 }, 4.28);
+      tl.set("#pbar", { opacity: 1 }, 4.4);
+      tl.to("#pfill", { scaleX: 0.72, duration: 0.5, ease: "power1.out" }, 4.4);
+      tl.set("#pfill", { backgroundColor: "#e5352b" }, 4.95);
+      tl.set("#led", { backgroundColor: "#e5352b" }, 4.95);
+      // alerts: the first is calm, the rest pile up as the shake builds
+      const ALERTS = [
+        ["Printing failed", "The label does not fit the page."],
+        ["Wrong paper size", "Letter is not a label."],
+        ["Printing failed", "Try again?"],
+        ["Label cut off", "Half the barcode is missing."],
+        ["Printer not responding", "Check the cable."],
+        ["Printing failed", "Driver not found."],
+        ["Wrong paper size", "Again."],
+        ["Printing failed", "Try again?"],
+        ["Label cut off", "Scale to fit?"],
+        ["Printing failed", "Unknown error."],
+        ["Printing failed", "Try again?"],
+        ["Printing failed", "Try again?"],
+      ];
+      const alertAt = [4.97, 5.55, 5.95, 6.25, 6.5, 6.7, 6.86, 6.98, 7.08, 7.16, 7.22, 7.3];
+      ALERTS.forEach(([h, p], i) => {
+        const a = document.createElement("div");
+        a.className = "win alert";
+        a.innerHTML = '<div class="bang">!</div><div><h4>' + h + "</h4><p>" + p + '</p></div><div class="btn">OK</div>';
+        const x = i === 0 ? 420 : rr(20, 640), y = i === 0 ? 250 : rr(50, 460);
+        a.style.left = x + "px"; a.style.top = y + "px";
+        $("#alerts").appendChild(a);
+        gsap.set(a, { opacity: 0 });
+        tl.set(a, { opacity: 1 }, alertAt[i]);
+        tl.from(a, { scale: 0.6, duration: 0.16, ease: "back.out(2.4)" }, alertAt[i]);
+      });
+      // labels: each comes out wrong, then gets thrown aside
+      const labs = [["#lab1", 4.97, 0.45], ["#lab2", 5.85, 0.3], ["#lab3", 6.45, 0.25], ["#lab4", 6.95, 0.2]];
+      labs.forEach(([id, at, d], i) => {
+        tl.to(id, { y: -238, duration: d, ease: "power1.out" }, at);
+        const next = labs[i + 1];
+        if (next) {
+          const t0 = next[1] - 0.12, dir = i % 2 ? 1 : -1, dd = 0.75;
+          tl.set(id, { zIndex: 5 }, t0);
+          tl.to(id, { x: dir * rr(150, 230), rotation: dir * rr(50, 110), duration: dd, ease: "none" }, t0);
+          tl.to(id, { y: -470, duration: dd * 0.4, ease: "power2.out" }, t0);
+          tl.to(id, { y: 330, duration: dd * 0.6, ease: "power2.in" }, t0 + dd * 0.4);
+        }
+      });
+      /* ---------------- 2. shake, then smash ---------------- */
+      tl.to("#rage", { opacity: 1, duration: HIT2 - SHAKE0, ease: "power2.in" }, SHAKE0);
+      tl.to("#t3", { color: "#ff4b3a", duration: 1.4, ease: "power1.in" }, SHAKE0 + 0.2);
+      tl.to("#s1in", { scale: 1.07, duration: HIT2 - SHAKE0, ease: "power2.in" }, SHAKE0);
+      tl.to("#cur", { x: 700, y: 300, duration: 0.5, ease: "power2.inOut" }, 5.5);
+      for (let f = Math.round(SHAKE0 * 30); f < Math.round(HIT2 * 30); f++) {
+        const t = f / 30, p = (t - SHAKE0) / (HIT2 - SHAKE0);
+        let amp = 1.5 + 36 * p * p * p;
+        if (t >= HIT1 - 0.001 && t < HIT1 + 0.1) amp += 26;
+        tl.set("#shake", { x: (rnd() * 2 - 1) * amp, y: (rnd() * 2 - 1) * amp, rotation: (rnd() * 2 - 1) * amp * 0.035 }, t - 0.004);
+        if (p > 0.35) tl.set("#t3", { x: (rnd() * 2 - 1) * amp * 0.6, y: (rnd() * 2 - 1) * amp * 0.4, rotation: (rnd() * 2 - 1) * amp * 0.05 }, t - 0.004);
+      }
+      tl.set("#shake", { x: 0, y: 0, rotation: 0 }, HIT2 - 0.004);
+      tl.set("#t3", { x: 0, y: 0, rotation: 0 }, HIT2 - 0.004);
+
+      // fracture mesh: spokes and rings around the impact point, jittered
+      const P = [1010, 560], NSP = 13, RINGS = [0, 105, 250, 470, 800, 1560];
+      const V = [];
+      for (let i = 0; i < NSP; i++) {
+        const a0 = ((i + rr(-0.28, 0.28)) / NSP) * Math.PI * 2;
+        V.push(RINGS.map((r, j) => {
+          if (j === 0) return P.slice();
+          const a = a0 + rr(-0.07, 0.07), R = j === RINGS.length - 1 ? r : r * rr(0.8, 1.22);
+          return [P[0] + Math.cos(a) * R, P[1] + Math.sin(a) * R];
+        }));
+      }
+      const cells = [], edges = [];
+      const NR = RINGS.length - 1;
+      for (let i = 0; i < NSP; i++) {
+        const n = (i + 1) % NSP;
+        for (let j = 0; j < NR; j++) {
+          edges.push({ a: V[i][j], b: V[i][j + 1], ring: j, kind: "spoke" });
+          if (j + 1 < NR) edges.push({ a: V[i][j + 1], b: V[n][j + 1], ring: j + 1, kind: "ring" });
+          if (j === 0) { cells.push([P, V[i][1], V[n][1]]); continue; }
+          const q = [V[i][j], V[i][j + 1], V[n][j + 1], V[n][j]];
+          if (j >= 2 && rnd() < 0.6) {
+            if (rnd() < 0.5) { cells.push([q[0], q[1], q[2]]); cells.push([q[0], q[2], q[3]]); edges.push({ a: q[0], b: q[2], ring: j, kind: "diag" }); }
+            else { cells.push([q[0], q[1], q[3]]); cells.push([q[1], q[2], q[3]]); edges.push({ a: q[1], b: q[3], ring: j, kind: "diag" }); }
+          } else cells.push(q);
+        }
+      }
+      // cracks: a first hit, then the rest spread outward
+      const cracksEl = $("#cracks");
+      edges.forEach((e) => {
+        const ln = document.createElementNS(NS, "line");
+        ln.setAttribute("x1", e.a[0].toFixed(1)); ln.setAttribute("y1", e.a[1].toFixed(1));
+        ln.setAttribute("x2", e.b[0].toFixed(1)); ln.setAttribute("y2", e.b[1].toFixed(1));
+        const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+        ln.style.strokeDasharray = len.toFixed(1); ln.style.strokeDashoffset = len.toFixed(1);
+        cracksEl.appendChild(ln);
+        const first = (e.kind === "spoke" && (e.ring === 0 || (e.ring === 1 && rnd() < 0.6))) || (e.kind === "ring" && e.ring === 1 && rnd() < 0.45);
+        let at, d;
+        if (first) { at = HIT1 + e.ring * 0.035 + (e.kind === "ring" ? 0.05 : 0); d = 0.06; }
+        else { at = HIT2 + e.ring * 0.03 + (e.kind === "spoke" ? 0 : 0.035); d = 0.075; }
+        tl.to(ln, { strokeDashoffset: 0, duration: d, ease: "power1.out" }, at);
+      });
+      tl.set("#cracks", { opacity: 0 }, BREAK);
+      [HIT1, HIT2].forEach((h, k) => { tl.set("#flash", { opacity: k ? 0.7 : 0.35 }, h); tl.to("#flash", { opacity: 0, duration: k ? 0.22 : 0.12, ease: "power2.out" }, h + 0.034); });
+
+      // shards: freeze the angry picture as it is at the break and cut it into the mesh cells
+      tl.seek(BREAK - 0.1);
+      const frozen = $("#s1in").cloneNode(true);
+      tl.seek(0);
+      frozen.removeAttribute("id"); frozen.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      const shardsEl = $("#shards");
+      cells.forEach((c, k) => {
+        const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+        if (Math.max(...xs) < 0 || Math.min(...xs) > 1920 || Math.max(...ys) < 0 || Math.min(...ys) > 1080) return;
+        const cx = xs.reduce((a, b) => a + b) / c.length, cy = ys.reduce((a, b) => a + b) / c.length;
+        const s = document.createElement("div");
+        s.className = "shard";
+        s.style.clipPath = "polygon(" + c.map((p) => p[0].toFixed(1) + "px " + p[1].toFixed(1) + "px").join(",") + ")";
+        s.style.transformOrigin = cx.toFixed(1) + "px " + cy.toFixed(1) + "px";
+        s.appendChild(frozen.cloneNode(true));
+        const pts = c.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+        const gid = "sg" + k, ang = rr(0, 360);
+        const svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", "0 0 1920 1080");
+        svg.innerHTML = '<defs><linearGradient id="' + gid + '" gradientTransform="rotate(' + ang.toFixed(0) + ' .5 .5)"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#bcd6ff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient></defs>' +
+          '<polygon class="glint" points="' + pts + '" fill="url(#' + gid + ')" opacity="0"/>' +
+          '<polygon points="' + pts + '" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="3.5" stroke-linejoin="round"/>';
+        s.appendChild(svg);
+        shardsEl.appendChild(s);
+        const dx = cx - P[0], dy = cy - P[1], dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist;
+        const delay = Math.min(0.34, (dist / 1100) * 0.3 + rr(0, 0.1));
+        const t0 = BREAK + delay, pop = 0.14, fall = rr(0.72, 1.02);
+        const kick = rr(10, 26);
+        // the hit pushes each piece out a little, then gravity takes it
+        tl.to(s, { x: ux * kick, y: uy * kick, rotation: rr(-4, 4), scale: 0.985, transformPerspective: 1400, duration: pop, ease: "power2.out" }, BREAK);
+        tl.to(s.querySelector(".glint"), { opacity: rr(0.35, 1), duration: 0.12 }, BREAK);
+        tl.to(s, { x: ux * kick + ux * rr(60, 260) + rr(-40, 40), rotation: rr(-150, 150), rotationX: rr(-75, 75), rotationY: rr(-75, 75), duration: fall, ease: "power1.in" }, t0 + pop * 0.5);
+        tl.to(s, { y: uy * kick + 1250 + (1080 - cy) * 0.4 + rr(0, 250), duration: fall, ease: "power2.in" }, t0 + pop * 0.5);
+      });
+      tl.set("#shards", { opacity: 1 }, BREAK);
+      tl.set("#s1", { opacity: 0 }, BREAK);
+      // glass dust thrown from the impact point
+      for (let k = 0; k < 34; k++) {
+        const b = document.createElement("div"), sz = rr(7, 22);
+        b.className = "bit";
+        b.style.width = sz.toFixed(0) + "px"; b.style.height = sz.toFixed(0) + "px";
+        b.style.clipPath = "polygon(" + rr(0, 40).toFixed(0) + "% 0, 100% " + rr(30, 100).toFixed(0) + "%, 0 " + rr(50, 100).toFixed(0) + "%)";
+        $("#bits").appendChild(b);
+        const a = rr(0, Math.PI * 2), sp = rr(260, 900), d = rr(0.7, 1.1), up = rr(60, 320);
+        const x0 = P[0] + Math.cos(a) * 30, y0 = P[1] + Math.sin(a) * 30;
+        gsap.set(b, { x: x0, y: y0 });
+        tl.set(b, { opacity: rr(0.6, 1) }, HIT2 + 0.03);
+        tl.to(b, { x: x0 + Math.cos(a) * sp, rotation: rr(-500, 500), duration: d, ease: "power1.out" }, HIT2 + 0.03);
+        tl.to(b, { y: y0 + Math.sin(a) * sp * 0.35 - up, duration: d * 0.32, ease: "power2.out" }, HIT2 + 0.03);
+        tl.to(b, { y: 1150, duration: d * 0.68, ease: "power2.in" }, HIT2 + 0.03 + d * 0.32);
+      }
+
+      /* ---------------- 3. introducing ---------------- */
+      tl.from("#i-pre", { opacity: 0, y: 30, duration: 0.45, ease: "power3.out" }, 9.05);
+      tl.from("#i-icon", { opacity: 0, scale: 0.5, duration: 0.6, ease: "back.out(1.8)" }, 9.35);
+      tl.from("#i-word", { opacity: 0, y: 50, scale: 0.92, duration: 0.5, ease: "power3.out" }, 9.6);
+
+      /* ---------------- scene cuts: short dips through the ground colour ---------------- */
+      [11.9, 18.1, 22.9, 29.4, 39.1].forEach((b) => {
+        tl.to("#fade", { opacity: 1, duration: 0.2, ease: "power1.in" }, b - 0.2);
+        tl.to("#fade", { opacity: 0, duration: 0.28, ease: "power1.out" }, b + 0.01);
+      });
+      [["#v-a", 11.9, 6.2], ["#v-b", 22.9, 6.5], ["#v-c", 29.9, 4.4]].forEach(([v, s, d]) => { tl.set(v, { opacity: 1 }, s); tl.set(v, { opacity: 0 }, s + d); });
+
+      /* ---------------- 4. native app, lives in the menu bar ---------------- */
+      tl.from("#cap4a", { opacity: 0, x: -40, duration: 0.4, ease: "power3.out" }, 12.1);
+      tl.to("#cap4a", { opacity: 0, x: -30, duration: 0.22, ease: "power2.in" }, 14.2);
+      gsap.set("#cap4b", { opacity: 0 });
+      tl.fromTo("#cap4b", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 14.45);
+            tl.fromTo("#ring4", { opacity: 0, scale: 2.6 }, { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" }, 14.5);
+      tl.to("#ring4", { scale: 1.18, duration: 0.3, yoyo: true, repeat: 1, ease: "sine.inOut" }, 15.0);
+      tl.to("#ring4", { opacity: 0, duration: 0.3 }, 15.7);
+
+      /* ---------------- 5. printers ---------------- */
+      const row = $("#brandrow");
+      PRINTER_BRANDS.forEach((b) => {
+        const d = document.createElement("div"); d.className = "brand" + (b.plate === "dark" ? " dark" : "");
+        if (b.logo) { const im = document.createElement("img"); im.src = b.logo; im.alt = b.name; if (b.w) im.style.width = b.w + "px"; d.appendChild(im); } else d.textContent = b.name;
+        row.appendChild(d);
+      });
+      if (PRINTER_BRANDS_TAIL) { const d = document.createElement("div"); d.className = "brandtail"; d.textContent = PRINTER_BRANDS_TAIL; row.appendChild(d); }
+      tl.from("#l5a", { opacity: 0, y: 40, duration: 0.45, ease: "power3.out" }, 18.3);
+      tl.from("#brandrow > *", { opacity: 0, y: 30, scale: 0.9, duration: 0.32, ease: "back.out(1.6)", stagger: 0.07 }, 19.3);
+
+      /* ---------------- 6. fit and align ---------------- */
+      tl.from("#cap6", { opacity: 0, x: -40, duration: 0.45, ease: "power3.out" }, 23.1);
+      tl.from("#ink6", { opacity: 0, y: 40, duration: 0.45, ease: "power3.out" }, 24.3);
+
+      /* ---------------- 7. rules ---------------- */
+      tl.from("#t7", { opacity: 0, y: -30, duration: 0.4, ease: "power3.out" }, 29.55);
+      const items = [["#it7a", 29.9], ["#it7b", 34.3], ["#it7c", 36.7]];
+      items.forEach(([id, at], i) => {
+        gsap.set(id, { opacity: 0 });
+        tl.fromTo(id, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, at + 0.05);
+        if (items[i + 1]) tl.to(id, { opacity: 0.38, duration: 0.25 }, items[i + 1][1] - 0.1);
+      });
+      tl.fromTo("#v-c", { scale: 0.96 }, { scale: 1, duration: 0.4, ease: "power3.out" }, 29.9);
+      tl.fromTo("#shot-b", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 34.3);
+      tl.to("#shot-b", { opacity: 0, duration: 0.2 }, 36.55);
+      tl.fromTo("#shot-c", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 36.75);
+
+      /* ---------------- 8. end card ---------------- */
+      tl.from("#e-icon", { scale: 0.7, opacity: 0, duration: 0.5, ease: "back.out(1.6)" }, 39.3);
+      tl.from("#e-word", { y: 30, opacity: 0, duration: 0.4, ease: "power3.out" }, 39.5);
+      tl.from("#e-tag", { y: 26, opacity: 0, duration: 0.4, ease: "power3.out" }, 39.75);
+      tl.from("#e-sub", { y: 22, opacity: 0, duration: 0.4, ease: "power3.out" }, 40.0);
+      tl.from("#e-url", { y: 22, opacity: 0, duration: 0.4, ease: "power3.out" }, 40.2);
+
+      const master = gsap.timeline({ paused: true });
+      let tPrev = 0, shift = 0;
+      HOLDS.concat([[T_END, 0]]).forEach(([t, hold]) => {
+        master.fromTo(tl, { time: tPrev }, { time: t, duration: t - tPrev, ease: "none", immediateRender: false }, tPrev + shift);
+        tPrev = t; shift += hold;
+      });
+      window.__timelines["main"] = master;
+    </script>
+  </body>
+</html>

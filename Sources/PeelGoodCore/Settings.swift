@@ -8,7 +8,7 @@ public enum SettingsKey: String, CaseIterable, Sendable {
     case printer, countdown, alwaysReview, newFilesAction, playSounds, hiddenPrinters
     case historyDays, tagAfterPrint, tagName, tagColor, afterPrintAction, renameSuffix, moveFolder
     case watchedFolders, watchedSeen
-    case zebraPrinters, ignoredZebras, scanForZebras, virtualPrinter
+    case zebraPrinters, ignoredZebras, scanForZebras, virtualPrinter, brotherPrinters
     case lastFile = "last.file", lastPrinter = "last.printer", lastSize = "last.size"
     /// Older versions saved fit and ink once for every printer; still read as a fallback.
     case legacyFit = "fit", legacyInk = "ink"
@@ -19,6 +19,8 @@ public enum PrinterSettingsKey: String, CaseIterable, Sendable {
     case size, fit, placement, ink, cutoff, nudgeX, nudgeY, toneGamma, scale
     /// A Zebra's darkness adjustment (^MD) and print speed (^PR) for Peel Good's labels.
     case darkness, printSpeed
+    /// How a tape printer cuts (`Brother.Cut`).
+    case cut
     public func key(_ printer: String) -> String { "\(rawValue).\(printer)" }
 }
 
@@ -284,10 +286,10 @@ public struct AppSettings: @unchecked Sendable {
         if let dpi = p.dpi { o.dpi = dpi }
         let wanted = savedSize(p.name)
         if wanted != nil { saved.insert("size") }
-        let size = wanted ?? .fourBySix
+        let size = wanted ?? p.defaultSize
         if let resolved = p.resolve(size) {
             o.size = resolved
-        } else if let fallback = p.resolve(.fourBySix) {
+        } else if let fallback = p.resolve(p.defaultSize) {
             o.size = fallback
             note = "\(p.displayName) can't take \(size.primary) labels, so this uses \(fallback.primary)"
         } else {
@@ -299,6 +301,7 @@ public struct AppSettings: @unchecked Sendable {
         if let cutoff = savedCutoff(p.name) { o.cutoff = cutoff; saved.insert("cutoff") } else { o.cutoff = Default.cutoff }
         if let nudge = savedNudge(p.name) { o.nudgeMM = nudge; saved.insert("nudge") }
         if let g = savedToneGamma(p.name) { o.toneGamma = g; saved.insert("toneGamma") }
+        if p.isTapePrinter { o.cut = savedCut(p.name) ?? .default }
         return PrinterOptions(options: o, saved: saved, note: note)
     }
 

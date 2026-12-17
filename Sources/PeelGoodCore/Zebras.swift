@@ -61,9 +61,11 @@ extension AppSettings {
         nonmutating set { set(newValue, SettingsKey.scanForZebras.rawValue) }
     }
 
-    /// The Mac's printers and the remembered Zebras, with each Zebra's status when given.
-    public func printers(cups: [PrinterInfo] = Printers.all(), zebraStatus: [String: Zebra.Status] = [:]) -> [PrinterInfo] {
+    /// The Mac's printers and the remembered Zebras and Brothers, with each one's status when given.
+    public func printers(cups: [PrinterInfo] = Printers.all(), zebraStatus: [String: Zebra.Status] = [:],
+                         brotherStatus: [String: Brother.Status] = [:]) -> [PrinterInfo] {
         cups + zebraPrinters.map { $0.printer(status: zebraStatus[$0.serial]) }
+            + brotherPrinters.map { $0.printer(status: brotherStatus[$0.printerName]) }
     }
 
     /// Each remembered Zebra's status, asked in parallel with a short timeout. Missing when it doesn't answer.

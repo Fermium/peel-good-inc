@@ -35,11 +35,14 @@ public struct OptionOverrides: Sendable, Equatable {
     public var snapCodes: Bool?
     /// Percent of physical size, for direct placement.
     public var scalePercent: Double?
+    /// How a tape printer cuts. Ignored by other printers.
+    public var cut: Brother.Cut?
 
     public init(size: String? = nil, fit: String? = nil, ink: String? = nil, cutoff: Double? = nil, toneGamma: Double? = nil,
                 nudgeMM: CGPoint? = nil, crop: String? = nil, rotation: String? = nil, paddingMM: Double? = nil, snapCodes: Bool? = nil,
-                scalePercent: Double? = nil) {
+                scalePercent: Double? = nil, cut: Brother.Cut? = nil) {
         self.scalePercent = scalePercent
+        self.cut = cut
         self.size = size
         self.fit = fit
         self.ink = ink
@@ -68,7 +71,18 @@ public struct OptionOverrides: Sendable, Equatable {
     /// The overrides on top of `base`. With a printer, a size it can't take is an error.
     public func apply(to base: LabelOptions, on printer: PrinterInfo?) throws -> LabelOptions {
         var o = base
-        if let size { o.size = try Self.size(size, on: printer) }
+        if let size {
+            if let width = Self.tapeWidth(size) {
+                o.size = try Self.size("\(LabelSize.format(width))x\(LabelSize.format(Brother.defaultLengthMM))mm", on: printer)
+                guard o.size.tapeMM != nil else {
+                    throw OptionError(code: "invalid_size", message: "Size \(size) gives only a width, which only tape printers take. Use a size like 4x6 or 100x150mm.")
+                }
+                o.tapeLengthFromPage = true
+            } else {
+                o.size = try Self.size(size, on: printer)
+                o.tapeLengthFromPage = false
+            }
+        }
         if let fit { o.fit = try Self.fit(fit) }
         if let ink { o.ink = try Self.ink(ink) }
         if let crop { o.crop = try Self.choice(crop, "crop", CropMode.self) }
@@ -83,6 +97,25 @@ public struct OptionOverrides: Sendable, Equatable {
         }
         if let snapCodes { o.snapCodes = snapCodes }
         if let scalePercent { o.scalePercent = try Self.scale(scalePercent) }
+        if let cut { o.cut = cut }
+        return o
+    }
+
+    /// These overrides with `base`'s filling in what these leave out: the command line's on top of a file's settings.
+    public func over(_ base: OptionOverrides) -> OptionOverrides {
+        var o = base
+        if size != nil { o.size = size }
+        if fit != nil { o.fit = fit }
+        if ink != nil { o.ink = ink }
+        if cutoff != nil { o.cutoff = cutoff }
+        if toneGamma != nil { o.toneGamma = toneGamma }
+        if nudgeMM != nil { o.nudgeMM = nudgeMM }
+        if crop != nil { o.crop = crop }
+        if rotation != nil { o.rotation = rotation }
+        if paddingMM != nil { o.paddingMM = paddingMM }
+        if snapCodes != nil { o.snapCodes = snapCodes }
+        if scalePercent != nil { o.scalePercent = scalePercent }
+        if cut != nil { o.cut = cut }
         return o
     }
 
@@ -100,6 +133,13 @@ public struct OptionOverrides: Sendable, Equatable {
                               isUnsupported: true)
         }
         return size
+    }
+
+    /// "18mm": a tape width alone, for labels as long as their pages (`LabelOptions.tapeLengthFromPage`).
+    public static func tapeWidth(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard t.hasSuffix("mm"), let w = Double(t.dropLast(2)), w > 0, w <= 36 else { return nil }
+        return w
     }
 
     public static func fit(_ text: String) throws -> FitMode {

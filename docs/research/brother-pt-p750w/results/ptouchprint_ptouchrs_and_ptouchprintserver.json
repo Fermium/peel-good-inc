@@ -1,0 +1,23 @@
+{
+  "name": "ptouch-print, ptouch-rs and ptouch-print-server",
+  "kind": "library",
+  "licence": "ptouch-print GPL (not stated in the README), ptouch-rs GPL-3.0, ptouch-print-server GPL (derived)",
+  "maintenance": "ptouch-print: Dominic Radermacher, self-hosted git, little time for reviews. ptouch-rs: vowstar, pushed 2026-12-13, 39 stars, macOS ARM64 app. ptouch-print-server: PAPPL-based, created 2026.",
+  "language": "C, Rust, C",
+  "p750w_support": "ptouch-print and ptouch-rs list the PT-P750W. ptouch-print-server only recognises it (04f9:2062 and the PLite 04f9:2065) and does not print to it.",
+  "transports": "libusb USB only.",
+  "status_readback": "Yes over USB (they read the status block to find the tape width).",
+  "cut_and_media": "Tape widths 3.5 to 24 mm (36 mm on other models), cut options.",
+  "two_colour": "No.",
+  "swift_macos_fit": "Poor: GPL code can't go into Peel Good, and libusb would duplicate the IOUSBHost path it has.",
+  "sandbox_app_store": "n/a",
+  "peel_good_fit": "Useful to compare bytes and behaviour. The PAPPL server shows the 'printer behind an IPP Everywhere front' idea that Peel Good's virtual printer already has.",
+  "risks": "GPL.",
+  "verdict": "Reference only.",
+  "sources": [
+    "https://git.familie-radermacher.ch/linux/ptouch-print.git",
+    "https://github.com/vowstar/ptouch-rs",
+    "https://github.com/pfa230/ptouch-print-server"
+  ],
+  "uncertain": []
+}

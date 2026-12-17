@@ -41,7 +41,7 @@ final class JobFlowTests: XCTestCase {
         UserDefaults.standard.set(0, forKey: "historyDays")
         let sent = Sent()
         self.sent = sent
-        service = AppLabelService(store: store, sender: { file, _, _, copies in
+        service = AppLabelService(store: store, sender: { file, _, _, copies, _ in
             sent.add(file, copies)
             return "test-1"
         })
@@ -69,6 +69,32 @@ final class JobFlowTests: XCTestCase {
         XCTAssertTrue(job.labelDetails!.allSatisfy { ["crisp", "photo"].contains($0.ink) && $0.scalePercent > 0 })
         XCTAssertEqual(sent.all.count, 1)
         XCTAssertEqual(job.printerJobID, "test-1")
+    }
+
+    static let labelMetadata = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("PeelGoodCoreTests/Fixtures/LabelMetadata")
+
+    /// A file's own print settings: they apply, the request's size wins, the chip can turn them off, and a code the
+    /// file names must scan. The fake sender stands in for the printer.
+    func testFileSettingsApplyAndTheirCodesMustScan() async throws {
+        let good = Self.labelMetadata.appendingPathComponent("tape-18mm.svg")
+        let job = try await service.print(files: [good], request: APIPrintRequest(size: "4x6"), source: APIJob.Source.upload)
+        XCTAssertEqual(job.status, .printed)
+        XCTAssertEqual(job.labelDetails?.first?.fit, "direct", "from the file")
+        XCTAssertEqual(job.size, try XCTUnwrap(LabelSize(parsing: "4x6")).description, "the request's size wins over the file's")
+        let shown = try XCTUnwrap(presenter.jobs.last)
+        XCTAssertEqual(shown.fileSettings?.record.media, .tape)
+        XCTAssertNotNil(shown.optionsWithoutFile)
+        XCTAssertEqual(sent.all.count, 1)
+
+        let missing = Self.labelMetadata.appendingPathComponent("missing-code.svg")
+        do {
+            _ = try await service.print(files: [missing], request: APIPrintRequest(size: "4x6"), source: APIJob.Source.upload)
+            XCTFail("a code the file names doesn't scan")
+        } catch let e as APIError {
+            XCTAssertEqual(e.message, "missing-code.svg says it has codes that don't scan: QRCode https://example.com/not-drawn")
+        }
+        XCTAssertEqual(sent.all.count, 1, "nothing sent")
     }
 
     func testFitPageIsReportedAndPreviewMatchesThePrint() async throws {
@@ -116,7 +142,7 @@ final class JobFlowTests: XCTestCase {
     func testARemoteFileGoesThroughTheRulesWithoutShowingAnything() async throws {
         UserDefaults.standard.set("ask", forKey: "newFilesAction")
         let sent = sent!
-        let sender: PrintJob.Sender = { file, _, _, copies in sent.add(file, copies); return "test-1" }
+        let sender: PrintJob.Sender = { file, _, _, copies, _ in sent.add(file, copies); return "test-1" }
         let delivery = Delivery(id: "a", name: "a.pdf", file: file, copies: nil, forced: false)
         let engine = RuleEngine(fileURL: nil)
 

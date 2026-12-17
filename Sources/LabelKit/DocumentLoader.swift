@@ -67,6 +67,10 @@ public enum DocumentLoader {
         }
         let size = image.size
         let isRaster = !image.representations.contains { String(describing: type(of: $0)).contains("SVG") }
+        // Cached, an SVG is drawn from a bitmap NSImage made earlier, whose pixels don't line up with the context's:
+        // on 9 mm tape that moved a QR's top edge by up to a pixel of the cache, 0.1 mm across the band (#44).
+        // Uncached, every draw renders the vectors, exactly where a PDF of the same drawing goes.
+        if !isRaster { image.cacheMode = .never }
         return SourcePage(size: size, isRaster: isRaster) { ctx in
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)

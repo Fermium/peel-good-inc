@@ -1,0 +1,23 @@
+{
+  "name": "Direct raster over USB (own Swift code)",
+  "kind": "protocol",
+  "licence": "Brother raster reference (free to use for your own printer; the PDF itself may not be redistributed)",
+  "maintenance": "Brother Raster Command Reference PT-E550W/P750W/P710BT v1.02, released 08/19/2022.",
+  "language": "Swift (to write)",
+  "p750w_support": "Yes. This is the protocol Brother documents for the model. Model code 'h' in status byte 4, USB PID 0x2062. Many open-source tools print to the P750W with it (ptouch-print, ptouch-rs, labelprinterkit, labelyard).",
+  "transports": "USB printer class 7/1/2 with a bulk IN and a bulk OUT pipe at 64 bytes, full speed. The same interface class Peel Good already opens for Zebras through IOUSBHost.",
+  "status_readback": "Yes on USB: ESC i S returns a 32-byte block with error bits (no tape, cutter jam, cover open, overheating, wrong media), tape width in mm, media type (laminated, non-laminated, heat shrink 2:1 or 3:1), tape and text colour, and phase. The printer also sends 'printing completed' and error blocks by itself while it prints. Note: the v1.02 command table marks ESC i S as unsupported on the E550W/P750W, while the same document describes it and gives the P750W model code, so it needs one read-only check on this unit.",
+  "cut_and_media": "128-pin head at 180 dpi (360 dpi along the feed in high-resolution mode). Printable dots per tape: 3.5 mm 24, 6 mm 32, 9 mm 50, 12 mm 70, 18 mm 112, 24 mm 128 (18.1 mm printable). Heat shrink 2:1 and 3:1 tables too. Length 4.4 mm to 1 m, but at least 24.5 mm of tape always feeds out. Margin (feed) 2 to 127 mm. Auto cut (ESC i M bit 6), half cut (ESC i K bit 2), chain/no chain (bit 3), cut every N labels (ESC i A), mirror. PackBits (TIFF) compression.",
+  "two_colour": "No. Status 'number of colours' is fixed at 0. Tape and text colours are only reported, which is useful to show 'black on white 24 mm'.",
+  "swift_macos_fit": "Very good: about 300 lines of Swift for the encoder and status parser, mirroring ZPL.swift. The USB channel in ZebraUSB.swift already matches class 7/1/2 and filters by vendor, so it generalises to vendor 0x04f9.",
+  "sandbox_app_store": "None today (the main app is not sandboxed, Developer ID). If Peel Good ever went to the App Store it would need com.apple.security.device.usb, which the Zebra path needs already.",
+  "peel_good_fit": "Same shape as the Zebra path: a remembered printer with links, composed 1-bit bitmaps at the printer's dpi, and no CUPS queue.",
+  "risks": "Editor Lite mode (green lamp) turns the printer into a USB drive with PID 0x2065: detect it and tell the user to hold the Editor Lite button. Only one client can hold the interface: P-touch Editor or another app open at the same time will block it. No commands may be sent while it prints.",
+  "verdict": "Use: recommended route for USB.",
+  "sources": [
+    "https://download.brother.com/welcome/docp100064/cv_pte550wp750wp710bt_eng_raster_102.pdf",
+    "https://github.com/bthek1/PT-P750W_Printer",
+    "https://help.brother-usa.com/app/answers/detail/a_id/174681/~/printing-is-not-possible.-(usb-connection)"
+  ],
+  "uncertain": []
+}

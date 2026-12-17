@@ -17,7 +17,11 @@ public enum TestLabel: String, CaseIterable, Sendable {
     }
 
     public func page(size: LabelSize, title: String) -> SourcePage {
-        switch self {
+        // Tape is read along its length: a page drawn for a sheet label would be cramped and sideways.
+        // With the gray ramp in every kind, so the test label prints what the preview in Settings shows: drawn as
+        // dots on the test label, which prints Crisp, and smooth on the samples that show off the ink modes.
+        if size.tapeMM != nil { return TestPattern.tape(size: size, title: title, ramp: self == .pattern ? .dots : .smooth) }
+        return switch self {
         case .pattern: TestPattern.page(size: size, title: title)
         case .stepWedge: TestPattern.stepWedge(size: size, title: title)
         case .inkSample: TestPattern.inkSample(size: size, title: title)

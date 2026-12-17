@@ -22,6 +22,47 @@ public struct PrinterInfo: Sendable {
     public var zebraUSBAttached: Bool
     /// Why the printer can't print right now ("the print head is open"), when it says.
     public var problem: String?
+    /// The ways to reach a Brother P-touch directly, preferred first. Empty for every other printer.
+    public var brotherLinks: [Brother.Link] = []
+    /// A Brother with a USB connection that's plugged in now.
+    public var brotherUSBAttached = false
+    /// A tape printer's loaded tape (the last it reported while it doesn't answer).
+    public var tape: Brother.Tape?
+    /// "24 mm black on white".
+    public var tapeText: String?
+
+    /// Prints on tape: one width, any length (Brother P-touch).
+    public var isTapePrinter: Bool { !brotherLinks.isEmpty }
+
+    /// The same tape printer with the tape `size` names loaded in place of its own, so a preview or dry run can show
+    /// a label for tape that isn't in it. Nil when the loaded tape takes the size, or no tape of the model does.
+    public func withTape(for size: LabelSize) -> (printer: PrinterInfo, tape: Brother.Tape)? {
+        guard isTapePrinter, resolve(size) == nil else { return nil }
+        let model = Brother.Model.named(makeAndModel) ?? .ptP750W
+        for t in model.tapes {
+            var p = self
+            p.tape = t
+            p.tapeText = t.name
+            if p.resolve(size) != nil { return (p, t) }
+        }
+        return nil
+    }
+
+    /// A Brother P-touch that Peel Good drives directly, reached here through a Mac print queue (AirPrint) instead.
+    public var queuedBrother: Brother.Model? {
+        isTapePrinter || speaksZPL ? nil : Brother.Model.named(makeAndModel)
+    }
+
+    /// Why a Brother P-touch's Mac print queue prints worse than Peel Good's own connection to it, naming that
+    /// connection's printer when there is one in `printers` (#39). Nil for every other printer.
+    public func queuedBrotherNote(among printers: [PrinterInfo], tool: String = "peelgood") -> String? {
+        guard let model = queuedBrother else { return nil }
+        let why = "\(name) is the Mac's AirPrint queue for the \(model.name): it dithers the label again, adds its own margins and can't half cut."
+        if let direct = printers.first(where: { $0.isTapePrinter && Brother.Model.named($0.makeAndModel) == model }) {
+            return "\(why) Print on \(direct.name) instead."
+        }
+        return "\(why) Add it as a Brother printer (`\(tool) add-brother`) and print on that instead."
+    }
 
     /// Takes ZPL: the label is sent as the printer's own dots, not as a PDF for a driver.
     public var speaksZPL: Bool { !zebraLinks.isEmpty }
@@ -50,11 +91,25 @@ public struct PrinterInfo: Sendable {
         self.problem = problem
     }
 
-    /// A ZPL printer, or one whose widest media is about 4 inches and that can print 4x6.
+    /// A ZPL printer, a tape printer, or one whose widest media is about 4 inches and that can print 4x6.
     public var isLabelPrinter: Bool {
+        if isTapePrinter { return true }
         if speaksZPL { return resolve(.fourBySix) != nil }
         let widest = presets.map(\.width).max() ?? 0
         return widest > 0 && widest <= 4.3 && resolve(.fourBySix) != nil
+    }
+
+    /// The size used when none is saved: 4x6, or 50 mm on a tape printer's loaded tape.
+    public var defaultSize: LabelSize {
+        guard isTapePrinter, let tape else { return .fourBySix }
+        return .tape(tape, lengthMM: Brother.defaultLengthMM, dpi: dpi ?? 180)
+    }
+
+    /// The sizes to offer: the printer's presets, or the usual lengths on a tape printer's loaded tape.
+    public var menuSizes: [LabelSize] {
+        guard isTapePrinter else { return presets }
+        guard let tape else { return [] }
+        return Brother.menuLengthsMM.map { LabelSize.tape(tape, lengthMM: $0, dpi: dpi ?? 180) }
     }
 
     public func preset(matching size: LabelSize) -> LabelSize? {
@@ -68,8 +123,10 @@ public struct PrinterInfo: Sendable {
             && size.height >= lo.height - e && size.height <= hi.height + e
     }
 
-    /// The size as the printer should receive it: its preset if there is one, else a custom size.
+    /// The size as the printer should receive it: its preset if there is one, else a custom size. A tape printer
+    /// takes any length on its loaded tape, named by the tape's width ("24x50mm") or its printable width.
     public func resolve(_ size: LabelSize) -> LabelSize? {
+        if isTapePrinter { return tape.flatMap { LabelSize.tape(matching: size, on: $0, dpi: dpi ?? 180) } }
         if let preset = preset(matching: size) { return preset }
         if fitsCustomRange(size) { return LabelSize(width: size.width, height: size.height) }
         return nil
@@ -108,6 +165,31 @@ public enum Printers {
     public static func zebra(host: String) throws -> PrinterInfo {
         let d = try Zebra.describe(try link(forZebraHost: host))
         return d.profile.printer(name: zebraScheme + host, status: d.status)
+    }
+
+    /// "brother://192.168.1.60" names a Brother P-touch on the network that isn't remembered, "brother://usb" the one on USB.
+    public static let brotherScheme = "brother://"
+
+    /// The connection a "brother://" name means, or nil for any other name or no such USB printer.
+    public static func brotherLink(_ name: String) -> Brother.Link? {
+        guard name.lowercased().hasPrefix(brotherScheme) else { return nil }
+        let host = name.dropFirst(brotherScheme.count).trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        guard !host.isEmpty else { return nil }
+        let parts = host.split(separator: "/", maxSplits: 1).map(String.init)
+        guard parts.first?.lowercased() == "usb" else { return .network(host) }
+        if parts.count == 2 { return .usb(id: parts[1]) }
+        let attached = Brother.usbPrinters().filter { !$0.editorLite }
+        return attached.count == 1 ? .usb(id: attached[0].id) : nil
+    }
+
+    /// Asks a Brother what it is, for a printer named by its address ("brother://host" or "brother://usb").
+    public static func brother(named name: String) throws -> PrinterInfo {
+        guard let link = brotherLink(name) else {
+            throw Brother.Failed(Brother.editorLiteDevices().isEmpty ? "no Brother printer is connected over USB" : Brother.editorLiteHelp)
+        }
+        var profile = try Brother.describe(link)
+        profile.prefers = link.host == nil ? .usb : .network
+        return profile.printer(name: name, status: try? Brother.status(link))
     }
 
     /// The queue Peel Good Inc. adds so any app can print to it. Never a printer it prints to.

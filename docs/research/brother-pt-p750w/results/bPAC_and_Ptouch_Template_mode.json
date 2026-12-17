@@ -1,0 +1,25 @@
+{
+  "name": "b-PAC and P-touch Template mode",
+  "kind": "SDK / printer feature",
+  "licence": "Brother proprietary",
+  "maintenance": "b-PAC is a Windows COM component. Templates are made in P-touch Editor and sent to the printer with P-touch Transfer Manager, which is Windows-only.",
+  "language": "Windows COM",
+  "p750w_support": "The raster reference documents ESC i a 3 (P-touch Template mode) on the P750W; b-PAC's model list was not found [uncertain].",
+  "transports": "Windows driver; templates over USB.",
+  "status_readback": "n/a",
+  "cut_and_media": "Set in the template.",
+  "two_colour": "No.",
+  "swift_macos_fit": "None: Windows only, and templates fill fixed layouts with text, whereas Peel Good prints arbitrary documents as bitmaps.",
+  "sandbox_app_store": "n/a",
+  "peel_good_fit": "Does not fit.",
+  "risks": "Windows only.",
+  "verdict": "Reject.",
+  "sources": [
+    "https://atyourside.brother.co.uk/developer-centre/developer-resources",
+    "https://support.brother.com/g/s/es/dev/en/print/template/index.html?c=eu_ot&lang=en&navi=offall&comple=on&redirect=on",
+    "https://download.brother.com/welcome/docp100064/cv_pte550wp750wp710bt_eng_raster_102.pdf"
+  ],
+  "uncertain": [
+    "p750w_support"
+  ]
+}

@@ -68,6 +68,15 @@ public enum History {
         return dest
     }
 
+    /// Keeps the print settings a file carried (Peel Good label metadata) beside its saved copy, as
+    /// "<stamp> <name>.label.json".
+    public static func saveSettings(_ record: LabelMetadata, beside saved: URL) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? encoder.encode(record) else { return }
+        try? data.write(to: saved.deletingPathExtension().appendingPathExtension("json"))
+    }
+
     /// Deletes saved prints older than `days`; 0 keeps everything.
     public static func prune(keepingDays days: Int, in folder: URL = AppPaths.history) {
         guard days > 0 else { return }

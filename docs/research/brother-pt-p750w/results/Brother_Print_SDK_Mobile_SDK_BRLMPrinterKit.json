@@ -1,0 +1,25 @@
+{
+  "name": "Brother Print SDK (Mobile SDK, BRLMPrinterKit)",
+  "kind": "SDK",
+  "licence": "Brother proprietary, closed source",
+  "maintenance": "Brother, iOS SDK 4.13.2 (adds PT-P750Wc); iOS 14+. Third-party SwiftPM wrapper envoy/BRLMPrinterKit.",
+  "language": "Objective-C XCFramework",
+  "p750w_support": "Yes on iOS and Android (since SDK 3.0.6). No macOS SDK; Brother lists SDK support for this model as Android and iOS only.",
+  "transports": "Wi-Fi, Bluetooth, (MFi) on iOS.",
+  "status_readback": "Yes through the SDK.",
+  "cut_and_media": "Yes through the SDK's print settings.",
+  "two_colour": "No.",
+  "swift_macos_fit": "Not supported on macOS. A Mac Catalyst slice is not documented [uncertain]; Peel Good is AppKit, not Catalyst.",
+  "sandbox_app_store": "Would add a closed binary and Brother's licence terms.",
+  "peel_good_fit": "Does not fit an AppKit Mac app.",
+  "risks": "Closed source, no macOS, licence terms.",
+  "verdict": "Reject.",
+  "sources": [
+    "https://support.brother.com/g/s/es/htmldoc/mobilesdk/about/release-notes-ios.html",
+    "https://support.brother.com/g/s/es/dev/en/mobilesdk/model/index.html?c=eu_ot&lang=en&navi=offall&comple=on&redirect=on",
+    "https://github.com/envoy/BRLMPrinterKit"
+  ],
+  "uncertain": [
+    "swift_macos_fit"
+  ]
+}

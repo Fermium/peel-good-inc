@@ -1,0 +1,23 @@
+{
+  "name": "brother_ql family and brother-label",
+  "kind": "library",
+  "licence": "GPL-3.0",
+  "maintenance": "pklaus/brother_ql (727 stars, pushed 2026-01) is QL only. brother_ql-inventree had PT models and is archived. brother_ql_next (pushed 2026-05) has no P-touch support yet (issue #18). brother-label on PyPI is an alpha that lists the PT-P750W as supported.",
+  "language": "Python",
+  "p750w_support": "Only in the archived inventree fork and the brother-label alpha.",
+  "transports": "USB, TCP 9100; the network backend does not read back.",
+  "status_readback": "USB only.",
+  "cut_and_media": "QL-centred label tables, with TZe 24 mm in the forks.",
+  "two_colour": "Supports red/black on the QL-800 series, not relevant to this model.",
+  "swift_macos_fit": "Poor.",
+  "sandbox_app_store": "n/a",
+  "peel_good_fit": "Not needed: the PT path is covered by the Brother PT reference.",
+  "risks": "GPL, QL-focused, PT support fragmented and archived.",
+  "verdict": "Reject.",
+  "sources": [
+    "https://github.com/pklaus/brother_ql",
+    "https://github.com/LunarEclipse363/brother_ql_next/issues/18",
+    "https://pypi.org/project/brother-label/"
+  ],
+  "uncertain": []
+}

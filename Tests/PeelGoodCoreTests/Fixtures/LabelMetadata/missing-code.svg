@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="82.4mm" height="18mm" viewBox="0 0 82.4 18">
+  <metadata>
+    <lp:label xmlns:lp="https://fermium.ltd.uk/ns/peelgood/label/1" lp:version="1.0" lp:media="tape" lp:width="18" lp:length="82.4" lp:band="15.8" lp:ends="3" lp:dpi="180" lp:heads="pt-128-180 pt-560-360" lp:cut="half" lp:ink="crisp" lp:cutoff="50" lp:fit="direct" lp:orientation="along" lp:colours="black-on-white" lp:codes="QRCode:https%3A%2F%2Fexample.com%2Fnot-drawn" lp:source="Millet labels; demo000u; rev 3"/>
+  </metadata>
+  <rect x="3" y="2" width="76.4" height="14" fill="none" stroke="black" stroke-width="0.5"/>
+  <rect x="8" y="6" width="30" height="6" fill="black"/>
+</svg>

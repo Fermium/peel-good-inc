@@ -31,7 +31,23 @@ enum Screenshots {
         let printers = RulesPreviewData.printers
         let zebra = Zebra.Profile(serial: "99J000000001", host: "192.168.1.50", usbSerial: "99J000000001", product: "GX420t", dotsPerMM: 8,
                                   headDots: 832, maximumLength: 39, discoveryID: "123456")
+        // A PT-P750W with 24 mm tape, as it answers over USB (status block read from a real one).
+        let tape24 = Brother.Model.ptP750W.tape(widthMM: 24)!
+        let brother = Brother.Profile(serial: "D5G900001", model: "PT-P750W", host: "BRN0080770000.local", usbSerial: "000D5G900001",
+                                      tape: tape24, tapeText: "24 mm black on white")
+        let brotherStatus = Brother.Status([0x80, 0x20, 0x42, 0x30, 0x68, 0x30, 0x04, 0x00, 0x00, 0x00, 0x18, 0x01, 0x00, 0x00, 0x00, 0x40,
+                                            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+        func showBrother() {
+            var shown = store.printers.filter { $0.name != brother.printerName }
+            var b = brother.printer(status: brotherStatus)
+            b.brotherUSBAttached = true
+            shown.append(b)
+            store.preview(shown)
+        }
         if isolated {
+            store.addBrother(brother)
+            store.setCut(.half, for: brother.printer())
+            store.setSize(LabelSize(parsing: "24x50mm")!, for: brother.printer())
             store.addZebra(zebra)
             store.setNudge(CGPoint(x: 2, y: 0), for: zebra.printer())
             for _ in 0..<30 where store.printers.first(where: { $0.name == zebra.printerName })?.state == .unknown {
@@ -95,13 +111,45 @@ enum Screenshots {
             save(windowImage(addSealed), file("settings-add-remote-encrypted"))
             addSealed.close()
 
+            if isolated {
+                showBrother()
+                let b = store.printers.first { $0.name == brother.printerName }!
+                let chosen = store.printer
+                store.printer = b
+                let pane = window(NSHostingController(rootView: active(PrintersPane(store: store, testLabel: { _ in }))),
+                                  style: [.titled], appearance: appearance)
+                pane.title = "Printers"
+                showBrother()
+                await settle(pane, 1.5)
+                save(windowImage(pane), file("settings-printers-brother"))
+                pane.close()
+                store.printer = chosen
+
+                let detail = window(NSHostingController(rootView: active(PrinterDetail(store: store, printer: b, testLabel: { _ in })
+                    .frame(width: 470, height: 900))), style: [.titled], appearance: appearance)
+                detail.title = b.displayName
+                await settle(detail, 1.5)
+                save(windowImage(detail), file("settings-printer-brother-detail"))
+                detail.close()
+
+                let found = Brother.Found(name: "Brother PT-P750W", host: "BRN0080770001.local")
+                let add = window(NSHostingController(rootView: active(AddBrotherSheet(store: store, done: { _ in },
+                                                                                      preview: ([brother], [found])))),
+                                 style: [.titled], appearance: appearance)
+                add.title = ""
+                await settle(add, 1.5)
+                save(windowImage(add), file("settings-add-brother"))
+                add.close()
+            }
+
             if isolated, let z = store.printers.first(where: { $0.name == zebra.printerName }) {
                 let chosen = store.printer
                 store.printer = z
                 let pane = window(NSHostingController(rootView: active(PrintersPane(store: store, testLabel: { _ in }))),
                                   style: [.titled], appearance: appearance)
                 pane.title = "Printers"
-                await settle(pane, 1.0)
+                // The preview composes in the background; a 4x6 label at 203 dpi takes a moment.
+                await settle(pane, 3.0)
                 save(windowImage(pane), file("settings-printers-zebra"))
                 pane.close()
                 store.printer = chosen
