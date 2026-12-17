@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // Tape labels as `LabelSize`s. Width and height are what the head prints on (the tape's printable pins across,
@@ -19,6 +20,13 @@ extension LabelSize {
         guard let name = mediaName, name.hasPrefix("tape_"), name.hasSuffix("mm") else { return nil }
         let parts = name.dropFirst(5).dropLast(2).split(separator: "x").compactMap { Double($0) }
         return parts.count == 2 ? (parts[0], parts[1]) : nil
+    }
+
+    /// For a tape size, the unprinted tape on each side of the printable band, in points: white on the label as it
+    /// comes out, so codes may use it as their quiet zone. 0 for other media.
+    public var tapeEdgePoints: CGFloat {
+        guard let tape = tapeMM else { return 0 }
+        return CGFloat(max(0, (tape.width - width * 25.4) / 2)) * 72 / 25.4
     }
 
     /// `size` on `tape`, when it names that tape: by the tape's width ("24x50mm", or "50x24mm" the other way

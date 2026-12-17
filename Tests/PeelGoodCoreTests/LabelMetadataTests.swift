@@ -283,6 +283,66 @@ final class LabelMetadataTests: XCTestCase {
         XCTAssertEqual(unknown.unreadCodes([]).missing, [])
     }
 
+    /// Millet's 9 mm tape exports (#44): the 2-dot QR fills the 7.056 mm band, its quiet zone the unprinted tape edges.
+    /// Copied as Millet (Fermium/regulatory f2669529, tape-files) wrote them; the PNGs are the band alone.
+    func composeMillet9(_ name: String, snapCodes: Bool = true) throws -> (FileSettings, [ComposedLabel]) {
+        let printer = brother(9)
+        let settings = try XCTUnwrap(FileSettings.read([fixture(name)]))
+        var options = try settings.overrides(on: printer).overrides.apply(to: LabelOptions(), on: printer)
+        options.dpi = 180
+        options.snapCodes = snapCodes
+        return (settings, try DocumentLoader.load(fixture(name)).map { try LabelComposer.compose($0, options) })
+    }
+
+    func testBandOnlyPNGCodesScanOnTheTapeEdges() throws {
+        for name in ["millet-9mm-180dpi.png", "millet-9mm-multi-180dpi.png"] {
+            let (settings, labels) = try composeMillet9(name)
+            XCTAssertEqual(settings.unreadCodes(labels).missing, [], name)
+            XCTAssertEqual(labels[0].bitmap.width, 50, "the band: 50 dots")
+            // Reading through a quiet zone changes nothing that prints: the dots are the PNG's, as drawn with no
+            // code handling at all, and every black pixel of the PNG is there.
+            let (_, plain) = try composeMillet9(name, snapCodes: false)
+            XCTAssertEqual(labels[0].bitmap.pixels, plain[0].bitmap.pixels, name)
+            let png = try XCTUnwrap(DocumentLoader.load(fixture(name)).first)
+            let source = GrayBitmap.render(width: Int(png.size.width * 2.5), height: Int(png.size.height * 2.5)) { ctx in
+                ctx.scaleBy(x: 2.5, y: 2.5)
+                png.draw(in: ctx)
+            }
+            func black(_ b: GrayBitmap) -> Int { b.pixels.filter { $0 < 128 }.count }
+            XCTAssertEqual(black(labels[0].bitmap), black(source), name)
+        }
+    }
+
+    func testSVGAndPDFOfOneDrawingAgree() throws {
+        let (_, svg) = try composeMillet9("millet-9mm.svg")
+        let (pdfSettings, pdf) = try composeMillet9("millet-9mm.pdf")
+        for label in svg + pdf {
+            XCTAssertFalse(label.warnings.contains { $0.contains("cut off") }, "\(label.warnings)")
+        }
+        XCTAssertEqual(pdfSettings.unreadCodes(svg).missing, [])
+        XCTAssertEqual(pdfSettings.unreadCodes(pdf).missing, [])
+        XCTAssertEqual(svg[0].warnings, pdf[0].warnings)
+        XCTAssertEqual(svg[0].placement.offset.x, pdf[0].placement.offset.x, accuracy: 0.05, "the same dots, not a dot apart")
+        XCTAssertEqual(svg[0].placement.offset.y, pdf[0].placement.offset.y, accuracy: 0.05)
+        let a = svg[0].bitmap, b = pdf[0].bitmap
+        XCTAssertEqual(a.width, b.width)
+        XCTAssertEqual(a.height, b.height)
+        // The code prints dot for dot the same. (Text may not: CoreSVG and the PDF renderer cover a glyph's edge
+        // pixels a little differently, and the strip has text right below the code.) The code area is the symbol
+        // and a quiet zone of 4 two-dot modules, rounded out to 9 dots.
+        let area = try XCTUnwrap(pdf[0].codeAreas.first).insetBy(dx: 9, dy: 9)
+        XCTAssertEqual(area.width, 50, accuracy: 0.5)
+        var differ = 0, total = 0
+        for y in max(0, Int(area.minY))..<min(a.height, Int(area.maxY)) {
+            for x in max(0, Int(area.minX))..<min(a.width, Int(area.maxX)) {
+                total += 1
+                if (a[x, y] < 128) != (b[x, y] < 128) { differ += 1 }
+            }
+        }
+        XCTAssertEqual(total, 2500)
+        XCTAssertEqual(differ, 0)
+    }
+
     func testHistoryKeepsTheRecord() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("history-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

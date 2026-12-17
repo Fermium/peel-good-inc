@@ -50,4 +50,23 @@ public enum BarcodeReader {
     public static func read(_ bitmap: GrayBitmap) -> [Barcode] {
         bitmap.cgImage().map(read) ?? []
     }
+
+    /// Reads `bitmap` as it is, then inside a white border `quietZone` pixels wide, and keeps what either finds
+    /// (rects in `bitmap`'s pixels). A code that fills a tape's printable band, as a 2-dot QR does on 9 mm tape, has
+    /// its quiet zone on the unprinted tape edges, outside the band: an image of the band alone doesn't show it (#44).
+    public static func read(_ bitmap: GrayBitmap, quietZone: Int) -> [Barcode] {
+        var found = read(bitmap)
+        guard quietZone > 0 else { return found }
+        let q = quietZone, w = bitmap.width + 2 * q
+        var padded = GrayBitmap(width: w, height: bitmap.height + 2 * q, pixels: [UInt8](repeating: 255, count: w * (bitmap.height + 2 * q)))
+        for y in 0..<bitmap.height {
+            padded.pixels.replaceSubrange((y + q) * w + q..<(y + q) * w + q + bitmap.width,
+                                          with: bitmap.pixels[y * bitmap.width..<(y + 1) * bitmap.width])
+        }
+        for var code in read(padded) where !found.contains(where: { $0.payload == code.payload }) {
+            code.rect = code.rect.offsetBy(dx: -CGFloat(q), dy: -CGFloat(q))
+            found.append(code)
+        }
+        return found
+    }
 }

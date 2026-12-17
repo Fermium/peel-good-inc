@@ -37,7 +37,9 @@ enum Cropper {
             ctx.scaleBy(x: scale, y: scale)
             page.draw(in: ctx)
         }
-        let barcodes = BarcodeReader.read(mask).map { code in
+        // On tape, the unprinted edges are the quiet zone of a code that fills the band; a PNG of the band alone
+        // leaves them out (#44).
+        let barcodes = BarcodeReader.read(mask, quietZone: Int((target.tapeEdgePoints * scale).rounded())).map { code in
             var c = code
             c.rect = CGRect(x: code.rect.minX / scale, y: code.rect.minY / scale,
                             width: code.rect.width / scale, height: code.rect.height / scale)
