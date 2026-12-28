@@ -25,6 +25,21 @@ final class GoldenRoutesTests: GoldenTestCase {
         await h.golden("v1-sizes-wrong-method", RawRequest(method: "DELETE", path: "/v1/printers/Mock_Label_Printer/sizes", headers: h.auth()))
     }
 
+    func testFileSets() async throws {
+        let set = #"{"name": "My orders", "files": "^(batch-[0-9]+)-(note|label)\\.pdf$", "order": ["note", "label"], "keys": ["Order ([0-9]+)"]}"#
+        var r = await h.golden("v1-file-sets-save", h.post("/v1/file-sets", body: Data(set.utf8), type: "application/json"))
+        XCTAssertEqual(r.status, 200)
+        r = await h.golden("v1-file-sets-save-invalid", h.post("/v1/file-sets", body: Data(#"{"name": "My orders", "order": ["note"]}"#.utf8), type: "application/json"))
+        XCTAssertEqual(r.status, 400)
+        r = await h.golden("v1-file-sets-list", h.get("/v1/file-sets"))
+        XCTAssertEqual(r.status, 200)
+        XCTAssertEqual((r.json as? [[String: Any]])?.first?["order"] as? [String], ["note", "label"], "a refused change changes nothing")
+        r = await h.golden("v1-file-sets-delete", RawRequest(method: "DELETE", path: "/v1/file-sets/My%20orders", headers: h.auth()))
+        XCTAssertEqual(r.status, 200)
+        r = await h.golden("v1-file-sets-delete-unknown", RawRequest(method: "DELETE", path: "/v1/file-sets/My%20orders", headers: h.auth()))
+        XCTAssertEqual(r.status, 404)
+    }
+
     func testJobsAndPrint() async throws {
         var r = await h.golden("v1-jobs-empty", h.get("/v1/jobs"))
         XCTAssertEqual(r.status, 200)

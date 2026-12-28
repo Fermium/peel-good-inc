@@ -5,7 +5,7 @@ request-header: Accept: application/json, text/event-stream
 request-header: Content-Type: application/json
 request-header: Mcp-Session-Id: <uuid>
 request-header: MCP-Protocol-Version: 2025-06-18
-request-body: {"id":20,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"id":"<uuid>"},"name":"delete_rule"}}
+request-body: {"id":21,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"id":"<uuid>"},"name":"delete_rule"}}
 status: 200
 Content-Type: text/event-stream
 Cache-Control: no-cache, no-transform
@@ -16,11 +16,11 @@ WWW-Authenticate: (absent)
 Mcp-Session-Id: (present)
 header-names: cache-control, content-type, mcp-session-id, x-content-type-options
 body:
-id: 20_39
+id: 21_41
 data: 
 
-id: 20_40
+id: 21_42
 event: message
-data: {"id":20,"jsonrpc":"2.0","result":{"content":[{"text":"Deleted Golden.","type":"text"}]}}
+data: {"id":21,"jsonrpc":"2.0","result":{"content":[{"text":"Deleted Golden.","type":"text"}]}}
 
 

@@ -5,7 +5,7 @@ request-header: Accept: application/json, text/event-stream
 request-header: Content-Type: application/json
 request-header: Mcp-Session-Id: <uuid>
 request-header: MCP-Protocol-Version: 2025-06-18
-request-body: {"id":19,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"ids":["<uuid>"]},"name":"reorder_rules"}}
+request-body: {"id":20,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"ids":["<uuid>"]},"name":"reorder_rules"}}
 status: 200
 Content-Type: text/event-stream
 Cache-Control: no-cache, no-transform
@@ -16,11 +16,11 @@ WWW-Authenticate: (absent)
 Mcp-Session-Id: (present)
 header-names: cache-control, content-type, mcp-session-id, x-content-type-options
 body:
-id: 19_37
+id: 20_39
 data: 
 
-id: 19_38
+id: 20_40
 event: message
-data: {"id":19,"jsonrpc":"2.0","result":{"content":[{"text":"rule order: [\"Golden\"] → [\"Golden\"]","type":"text"}]}}
+data: {"id":20,"jsonrpc":"2.0","result":{"content":[{"text":"rule order: [\"Golden\"] → [\"Golden\"]","type":"text"}]}}
 
 

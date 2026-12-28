@@ -30,6 +30,8 @@ public enum Limits {
     public static let printSpeedDescription = "Zebra only: print speed for Peel Good's labels in inches per second (ZPL ^PR), \(printSpeed.lowerBound) to \(printSpeed.upperBound); "
         + "slower prints darker. Applied while printing, then reset. Not saved to the printer. null uses the printer's own speed."
     public static let tagNameLength = 64
+    /// Seconds a watched folder holds a file for the rest of its file set.
+    public static let fileSetWait: ClosedRange<Double> = 1...60
     public static let inks = InkMode.allCases.map(\.rawValue)
     public static let fits = FitMode.allCases.map(\.rawValue)
     /// What each placement does and which one wins, for schemas and help.

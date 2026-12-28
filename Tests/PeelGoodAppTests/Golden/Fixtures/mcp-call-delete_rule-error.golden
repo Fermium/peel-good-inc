@@ -5,7 +5,7 @@ request-header: Accept: application/json, text/event-stream
 request-header: Content-Type: application/json
 request-header: Mcp-Session-Id: <uuid>
 request-header: MCP-Protocol-Version: 2025-06-18
-request-body: {"id":21,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"id":"<uuid>"},"name":"delete_rule"}}
+request-body: {"id":22,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"id":"<uuid>"},"name":"delete_rule"}}
 status: 200
 Content-Type: text/event-stream
 Cache-Control: no-cache, no-transform
@@ -16,11 +16,11 @@ WWW-Authenticate: (absent)
 Mcp-Session-Id: (present)
 header-names: cache-control, content-type, mcp-session-id, x-content-type-options
 body:
-id: 21_41
+id: 22_43
 data: 
 
-id: 21_42
+id: 22_44
 event: message
-data: {"id":21,"jsonrpc":"2.0","result":{"content":[{"text":"No rule with id <uuid>. (rule_not_found)","type":"text"}],"isError":true}}
+data: {"id":22,"jsonrpc":"2.0","result":{"content":[{"text":"No rule with id <uuid>. (rule_not_found)","type":"text"}],"isError":true}}
 
 

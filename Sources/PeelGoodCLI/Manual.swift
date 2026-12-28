@@ -148,7 +148,8 @@ public enum Manual {
                                        completion: .sizes)
     public static let copies = CLIOption("copies", short: "n", value: "N", help: "Copies of each label, \(Limits.describe(Limits.copies)).")
     public static let rules = CLIOption("rules", help: "Apply the app's rules (on when the app has any).")
-    public static let noRules = CLIOption("no-rules", help: "Ignore the app's rules.")
+    public static let fileSet = CLIOption("file-set", value: "FILE", help: "Try the file set in this JSON file, before any the app has.", completion: .file)
+    public static let noRules = CLIOption("no-rules", help: "Ignore the app's rules and file sets.")
     public static let noFileSettings = CLIOption("no-file-settings", help: "Ignore the print settings saved in the files (Peel Good label metadata).")
     public static let noHistory = CLIOption("no-history", help: "Don't save the print to History or Reprint Last Label.")
     public static let dryRun = CLIOption("dry-run", help: "Do everything but print: show the lp command instead.")
@@ -192,9 +193,9 @@ public enum Manual {
 
     public static let commands: [CLICommand] = [
         CLICommand("print", aliases: ["p"], group: .labels, summary: "Print files as labels",
-                   discussion: "Finds the label on each page, fits it to the label size and sends it to the printer. Every page becomes a label. When the app has rules, the first file's matching rule picks the printer, size, fit, ink and copies, as if it were dropped. Print settings saved in the files (Peel Good label metadata, as Millet's tape labels carry) win over the rules, and options you pass win over both. All the files print as one job, as a drop of several files does in the app: one PDF, sent once with the copies, saved to History once and made Reprint Last Label.",
+                   discussion: "Finds the label on each page, fits it to the label size and sends it to the printer. Every page becomes a label. When the app has rules, the first file's matching rule picks the printer, size, fit, ink and copies, as if it were dropped. Print settings saved in the files (Peel Good label metadata, as Millet's tape labels carry) win over the rules, and options you pass win over both. All the files print as one job, as a drop of several files does in the app: one PDF, sent once with the copies, saved to History once and made Reprint Last Label. Files that make up a file set (see `peelgood help file-sets`) print page by page in groups, each file by its own rule.",
                    arguments: [files],
-                   options: layout + [copies, dryRun, rules, noRules, noFileSettings, noHistory,
+                   options: layout + [copies, dryRun, rules, noRules, fileSet, noFileSettings, noHistory,
                                       CLIOption("out", short: "o", value: "DIR", help: "Also keep the label PDF here.", completion: .directory)],
                    examples: [
                        CLIExample("peelgood print order-1460-label.pdf", "Print on your label printer with the app's settings"),
@@ -205,14 +206,15 @@ public enum Manual {
                        CLIExample("peelgood print -p Brother_D5G936714 front.pdf back.pdf", "Tape labels that carry their own size, cut and ink"),
                    ]),
         CLICommand("preview", group: .labels, summary: "Make the label without printing",
-                   discussion: "Writes the label PDF and one PNG per page, then lists them. Nothing is sent to a printer. The app's rules apply as they do for print, so the preview shows what print will do.",
+                   discussion: "Writes the label PDF and one PNG per page, then lists them. Nothing is sent to a printer. The app's rules apply as they do for print, so the preview shows what print will do. For a file set it lists the pages in the order they print and writes them all to one PDF.",
                    arguments: [files],
-                   options: layout + [rules, noRules, noFileSettings, CLIOption("out", short: "o", value: "DIR", help: "Folder for the files. Default: a temporary folder.", completion: .directory),
+                   options: layout + [rules, noRules, fileSet, noFileSettings, CLIOption("out", short: "o", value: "DIR", help: "Folder for the files. Default: a temporary folder.", completion: .directory),
                                       CLIOption("open", help: "Open the label PDF in Preview when done.")],
                    examples: [
                        CLIExample("peelgood preview label.pdf", "Write the label PDF and PNGs to a temporary folder"),
                        CLIExample("peelgood preview photo.jpg --ink photo -o out", "Dithered, into ./out"),
                        CLIExample("peelgood preview label.pdf --json | jq '.files[0].pdf'", "The PDF's path, for scripts"),
+                       CLIExample("peelgood preview batch-*.pdf --file-set orders.json", "Try a file set before you add it"),
                    ]),
         CLICommand("test-label", group: .labels, summary: "Print a calibration label",
                    discussion: "A border 2 mm in, rulers and a QR code. Use it to check offset and scale, then set a nudge in the app.",
@@ -251,6 +253,18 @@ public enum Manual {
                    options: [CLIOption("names", help: "Supported sizes only, one per line.")],
                    examples: [CLIExample("peelgood sizes", "Sizes for your label printer"),
                               CLIExample("peelgood sizes Label_Printer --json", "For a named printer, as JSON")]),
+        CLICommand("file-sets", group: .app, summary: "List file sets",
+                   discussion: "A file set prints files that belong together as one job, page by page in groups: for each order its note, then its label. It's JSON with these fields. name: what you call it. files: a regular expression for the file name, where group 1 is what the files share and group 2 says which file it is. order: the group 2 values, in print order. keys: regular expressions for page text, each with a group; pages where the same key finds the same value print together, and earlier keys win. wait: seconds a watched folder holds a file for the others, 1 to 60, 3 if left out. isEnabled: false turns it off. Every page prints once, and pages that match nothing print last.",
+                   examples: [CLIExample("peelgood file-sets", "What the app has"),
+                              CLIExample("peelgood file-sets --json", "As JSON")]),
+        CLICommand("add-file-set", group: .app, summary: "Add or change a file set in the app",
+                   discussion: "Asks the running app to save the file set in a JSON file, in place of one with the same name. Needs the app's HTTP API on (Settings > API). `peelgood help file-sets` describes the file, and `peelgood preview --file-set` tries it first.",
+                   arguments: [CLIArgument("file", help: "JSON file with one file set.", completion: .file)],
+                   examples: [CLIExample("peelgood add-file-set orders.json", "Save it")]),
+        CLICommand("remove-file-set", group: .app, summary: "Delete a file set from the app",
+                   discussion: "Asks the running app to delete a file set. Needs the app's HTTP API on.",
+                   arguments: [CLIArgument("name", help: "The set's name.")],
+                   examples: [CLIExample("peelgood remove-file-set Orders", "Delete it")]),
         CLICommand("doctor", group: .app, summary: "Check printers, CUPS, the app and its API",
                    discussion: "Runs read-only checks and says what to fix. Exits 5 when a check fails.",
                    examples: [CLIExample("peelgood doctor", "Check everything")]),
@@ -272,7 +286,7 @@ public enum Manual {
                    ]),
         CLICommand("help", group: .shell, summary: "Help for a command",
                    arguments: [CLIArgument("command", help: "A command name.", optional: true,
-                                           choices: ["print", "preview", "info", "test-label", "step-wedge", "printers", "add-brother", "remove-brother", "sizes", "doctor", "history", "version", "completions"])],
+                                           choices: ["print", "preview", "info", "test-label", "step-wedge", "printers", "add-brother", "remove-brother", "sizes", "file-sets", "add-file-set", "remove-file-set", "doctor", "history", "version", "completions"])],
                    examples: [CLIExample("peelgood help print", "Options and examples for print")]),
         CLICommand("man-page", group: .shell, summary: "Print the man page in roff",
                    options: [CLIOption("release", value: "VERSION", help: "Version to print in the footer.", hidden: true)], hidden: true),

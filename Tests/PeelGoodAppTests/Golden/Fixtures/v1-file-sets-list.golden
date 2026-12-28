@@ -1,0 +1,30 @@
+request: GET /v1/file-sets
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+status: 200
+Content-Type: application/json
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+[
+  {
+    "files" : "^(batch-[0-9]+)-(note|label)\\.pdf$",
+    "isEnabled" : true,
+    "keys" : [
+      "Order ([0-9]+)"
+    ],
+    "name" : "My orders",
+    "order" : [
+      "note",
+      "label"
+    ],
+    "wait" : 3
+  }
+]
+(no trailing newline)
+body-sha256: b1b4e03021d2b1cbc63c4cf4b462063bc255e8c74d4b427ad6064efdfcf842ea

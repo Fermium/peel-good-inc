@@ -56,10 +56,10 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
         PDFServices.repair()
         VirtualPrinterController.shared.onDocument = { [weak self] file, _ in self?.printOnDefault([file], trigger: .printDialog) }
         if store.virtualPrinter { VirtualPrinterController.shared.start() }
-        Notifier.shared.onAction = { [weak self] url, print in
-            self?.printOnDefault([url], trigger: .watchedFolder, override: print ? .print : .review)
+        Notifier.shared.onAction = { [weak self] files, print in
+            self?.printOnDefault(files, trigger: .watchedFolder, override: print ? .print : .review)
         }
-        FolderWatcher.shared.onFile = { [weak self] url in self?.printOnDefault([url], trigger: .watchedFolder) }
+        FolderWatcher.shared.onFiles = { [weak self] files in self?.printOnDefault(files, trigger: .watchedFolder) }
         FolderWatcher.shared.start()
         Notifier.shared.onRemoteAction = { source, item, print in
             guard let id = UUID(uuidString: source) else { return }
@@ -281,14 +281,19 @@ final class AppDelegate: NSObject, JobPresenter, NSApplicationDelegate, NSPopove
                 Log.error(.rules, "\(first.lastPathComponent) didn't print: \(error)")
                 // Nobody may be at the Mac for a watched folder: the file waits behind a notification with Print.
                 if trigger == .watchedFolder, let error = error as? PrinterUnavailable {
-                    Notifier.shared.ask(first, detail: error.description)
+                    Notifier.shared.ask(files, detail: error.description)
                 } else {
                     await ModalAlert.show(error)
                 }
                 return
             }
+            // A watched file set that can't be one job: each file on its own, by its own rule, as if it had come alone.
+            if trigger == .watchedFolder, files.count > 1, plan.fileSet == nil {
+                files.forEach { printOnDefault([$0], review: review, trigger: trigger, forcedPrinter: forcedPrinter, override: override) }
+                return
+            }
             if plan.action == .ask {
-                Notifier.shared.ask(first, detail: "Print on \(plan.printer.displayName) at \(plan.options.size.display)?")
+                Notifier.shared.ask(files, detail: "Print on \(plan.printer.displayName) at \(plan.options.size.display)?")
                 return
             }
             present(JobFlow.makeJob(plan, store: store))

@@ -5,7 +5,7 @@ request-header: Accept: application/json, text/event-stream
 request-header: Content-Type: application/json
 request-header: Mcp-Session-Id: <uuid>
 request-header: MCP-Protocol-Version: 2025-06-18
-request-body: {"id":6,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"list_jobs"}}
+request-body: {"id":7,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{},"name":"list_jobs"}}
 status: 200
 Content-Type: text/event-stream
 Cache-Control: no-cache, no-transform
@@ -16,11 +16,11 @@ WWW-Authenticate: (absent)
 Mcp-Session-Id: (present)
 header-names: cache-control, content-type, mcp-session-id, x-content-type-options
 body:
-id: 6_11
+id: 7_13
 data: 
 
-id: 6_12
+id: 7_14
 event: message
-data: {"id":6,"jsonrpc":"2.0","result":{"content":[{"text":"[\n\n]","type":"text"}]}}
+data: {"id":7,"jsonrpc":"2.0","result":{"content":[{"text":"[\n\n]","type":"text"}]}}
 
 

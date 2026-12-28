@@ -73,6 +73,8 @@ struct LabelRun {
         var lp: [String]?
         /// The raster job sent (or that would be) to a tape printer, instead of `lp`.
         var tapeJob: String?
+        /// For a file set: each label's file and page, in the order they print.
+        var printOrder: [String]?
         /// The ZPL sent (or that would be) to a Zebra, instead of `lp`.
         var zpl: String?
         var job: String?
@@ -125,7 +127,34 @@ struct LabelRun {
         notes += fileSettings?.readNotes ?? []
         if ctx.verbose { for line in fileSettings?.unknownNotes ?? [] { ctx.say(ctx.out.dim(line)) } }
         let fileGivesSize = fileSettings.map { $0.usable && $0.record.width != nil && $0.record.media != nil } ?? false
-        let decision = followsRules ? try decideByRules(inputs, printers: printers, chosen: chosen?.0, fileGivesSize: fileGivesSize) : nil
+        // Files that make up a file set print page by page in groups, each file by its own rule.
+        var fileSet: FileSetPages?
+        var setDecisions: [RuleDecision] = []
+        var decision: RuleDecision?
+        if followsRules {
+            let sets = try fileSets()
+            if fileSettings?.usable == true {
+                if FileSetPages.find(inputs, in: sets) != nil { notes.append(FileSetPages.ownSettings) }
+            } else if inputs.count > 1, !sets.isEmpty {
+                let found = FileSetPages.read(inputs, sets: sets)
+                if let note = found.note { notes.append(note) }
+                fileSet = found.pages
+            }
+            if let set = fileSet {
+                setDecisions = try set.files.compactMap { try decideByRules($0, printers: printers, chosen: chosen?.0, fileGivesSize: false) }
+                decision = set.decision(setDecisions, copiesGiven: inv["copies"] != nil)
+                if decision == nil, !setDecisions.isEmpty {
+                    notes.append(FileSetPages.disagreement)
+                    fileSet = nil
+                } else {
+                    inputs = set.files
+                    notes += set.notes
+                }
+            }
+            if fileSet == nil, let first = inputs.first {
+                decision = try decideByRules(first, printers: printers, chosen: chosen?.0, fileGivesSize: fileGivesSize)
+            }
+        }
         if let d = decision {
             if ctx.requestedPrinter == nil, d.printer.name != chosen?.0.name { chosen = (d.printer, "rule “\(d.ruleName)”") }
             notes += d.notes
@@ -226,19 +255,38 @@ struct LabelRun {
                fromFile: fileSettings.flatMap { $0.usable ? ($0, fromFileKeys) : nil })
         for note in notes { ctx.say("  \(ctx.out.warn) \(ctx.out.yellow(note))") }
 
+        // Each file of a set by its own rule; the options typed still win.
+        let ownOptions: [LabelOptions]? = fileSet == nil || setDecisions.isEmpty ? nil : try setDecisions.map {
+            var o = try Layout.apply(inv, to: $0.options, on: printer, tool: ctx.tool)
+            o.cut = options.cut
+            return o
+        }
         var failed = false
-        var labels: [ComposedLabel] = []
-        for url in inputs {
+        var perFile: [[ComposedLabel]] = []
+        for (i, url) in inputs.enumerated() {
             do {
-                var (file, composed) = try process(url, options: options, tuning: tuning, printer: printer, outDir: outDir, sends: sends)
+                var (file, composed) = try process(url, options: ownOptions?[i] ?? options, tuning: tuning, printer: printer, outDir: outDir, sends: sends)
                 file.fileSettings = fileSettings?.readings.first { $0.file == url }?.reading
                 report.files.append(file)
-                labels += composed
+                perFile.append(composed)
             } catch let e as CLIError {
                 // Report every file that can't be read, then stop: like a drop in the app, the files print together or not at all.
                 ctx.note("\(ctx.err.fail) \(e.message)" + (e.hint.map { "\n  \(ctx.err.dim($0))" } ?? ""))
                 failed = true
                 if inputs.count == 1 { throw ExitOnly(code: e.code) }
+            }
+        }
+        var labels = perFile.flatMap { $0 }
+        if let set = fileSet, !failed {
+            do { labels = try set.arrange(perFile) } catch { throw CLIError("\(error)", code: .input) }
+            report.printOrder = set.printOrder
+            ctx.say("\(ctx.out.arrow) \(ctx.out.dim("“\(set.set)” prints in this order:"))")
+            for (i, page) in set.printOrder.enumerated() { ctx.say("  \(i + 1). \(page)") }
+            if kind == .preview {
+                let pdf = outDir.appendingPathComponent("\(set.shared).label.pdf")
+                do { try LabelWriter.write(labels, size: options.size, forLabelPrinter: printer?.isLabelPrinter != false, to: pdf) } catch { throw CLIError("\(error)") }
+                report.pdf = pdf.path
+                ctx.say("\(ctx.out.arrow) \(tilde(pdf.path))")
             }
         }
         // Codes the file names must scan on the labels as they print.
@@ -260,7 +308,7 @@ struct LabelRun {
             if failed {
                 if sends { ctx.note("\(ctx.err.fail) nothing sent: every file has to be readable and every code it names has to scan") }
             } else {
-                try send(labels, inputs: inputs, report: &report, printer: printer, options: options, tuning: tuning, outDir: outDir,
+                try send(labels, inputs: inputs, source: fileSet?.source, report: &report, printer: printer, options: options, tuning: tuning, outDir: outDir,
                          copies: copies, sends: sends)
             }
         }
@@ -270,22 +318,28 @@ struct LabelRun {
         if kind == .preview, inv.has("open"), !report.files.isEmpty {
             let open = Process()
             open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-            open.arguments = ["-a", "Preview"] + report.files.map(\.pdf)
+            open.arguments = ["-a", "Preview"] + (report.pdf.map { [$0] } ?? report.files.map(\.pdf))
             try? open.run()
         }
         return failed ? .failure : .ok
     }
 
+    /// The set to try (--file-set), then the app's.
+    private func fileSets() throws -> [FileSet] {
+        let tried = try ctx.inv["file-set"].map { [try FileSetCommand.read($0)] } ?? []
+        return tried + (ctx.inv.has("no-rules") ? [] : RuleBook.load(from: AppPaths.rulesFile, setAsideBroken: false)?.fileSets ?? [])
+    }
+
     /// The rule book, when rules apply: --rules, or rules.json exists; never with --no-rules. Read only.
-    private func decideByRules(_ inputs: [URL], printers: [PrinterInfo], chosen: PrinterInfo?, fileGivesSize: Bool) throws -> RuleDecision? {
+    private func decideByRules(_ file: URL, printers: [PrinterInfo], chosen: PrinterInfo?, fileGivesSize: Bool) throws -> RuleDecision? {
         let inv = ctx.inv
-        guard !inv.has("no-rules"), let first = inputs.first else { return nil }
+        guard !inv.has("no-rules") else { return nil }
         guard let book = RuleBook.load(from: AppPaths.rulesFile, setAsideBroken: false) else {
             if inv.has("rules") { ctx.note("\(ctx.err.warn) no rules to apply in \(tilde(AppPaths.rulesFile.path))") }
             return nil
         }
         let resolver = ctx.resolver(printers)
-        let context = RuleContext.inspect(first, trigger: .cli, detectCodes: book.needsCodes, readText: book.needsText)
+        let context = RuleContext.inspect(file, trigger: .cli, detectCodes: book.needsCodes, readText: book.needsText)
         do {
             return try book.decide(context, resolver: resolver, defaults: { ctx.defaults.options(for: $0).options },
                                    forcedPrinter: ctx.requestedPrinter != nil ? chosen : nil, sizeGiven: inv["size"] != nil || fileGivesSize,
@@ -429,16 +483,16 @@ struct LabelRun {
 
     /// Writes every label into one PDF and sends it once with the copies, then saves it to History once,
     /// with the first file as its source: what the app does with a drop of several files.
-    private func send(_ labels: [ComposedLabel], inputs: [URL], report: inout Report, printer: PrinterInfo, options: LabelOptions,
+    private func send(_ labels: [ComposedLabel], inputs: [URL], source: URL?, report: inout Report, printer: PrinterInfo, options: LabelOptions,
                       tuning: ZPL.Tuning, outDir: URL, copies: Int, sends: Bool) throws {
         let s = ctx.out
         guard let first = inputs.first, !labels.isEmpty else { return }
-        let base = first.deletingPathExtension().lastPathComponent
+        let base = (source ?? first).deletingPathExtension().lastPathComponent
         let pdf: URL
         if inputs.count == 1, let own = report.files.first?.pdf {
             pdf = URL(fileURLWithPath: own)
         } else {
-            pdf = outDir.appendingPathComponent("\(base) and \(inputs.count - 1) more.label.pdf")
+            pdf = outDir.appendingPathComponent(source == nil ? "\(base) and \(inputs.count - 1) more.label.pdf" : "\(base).label.pdf")
             do {
                 try LabelWriter.write(labels, size: options.size, forLabelPrinter: printer.isLabelPrinter, to: pdf)
             } catch { throw CLIError("\(error)") }
@@ -473,7 +527,7 @@ struct LabelRun {
                     ?? LabelPrint.send(file: pdf, printer: printer, size: options.size, copies: copies, cut: options.cut)
                 report.job = id
                 ctx.say("\(s.ok) \(s.green("Sent \(what) to \(printer.displayName)")) \(s.dim(id))")
-                if let saved = record(pdf, source: first, printer: printer, size: options.size) {
+                if let saved = record(pdf, source: source ?? first, printer: printer, size: options.size) {
                     report.history = saved.path
                     if ctx.verbose { ctx.say(s.dim("  saved to History: \(tilde(saved.path))")) }
                 }

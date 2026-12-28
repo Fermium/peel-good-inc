@@ -67,7 +67,7 @@ final class AppLabelService: LabelService {
     private func composePreview(_ files: [URL], _ request: APIPrintRequest) async throws -> APIPreview {
         let plan = try await plan(files, request)
         let printer = plan.printer, options = plan.options
-        let labels = try await Self.compose(files, options)
+        let labels = try await Self.compose(plan.files, options, fileSet: plan.fileSet)
         let images = try await Task.detached(priority: .userInitiated) {
             try labels.enumerated().map { i, label in
                 guard let image = label.bitmap.cgImage(), let png = Self.pngData(image) else {
@@ -80,7 +80,7 @@ final class AppLabelService: LabelService {
         return APIPreview(printer: printer.name, size: options.size.description, rule: plan.rule, copies: plan.copies,
                           action: plan.review ? "review" : "countdown", labels: labels.count,
                           codesFound: counts.expected, codesVerified: counts.verified, codesMissing: counts.missing,
-                          warnings: (plan.decision?.notes ?? []) + labels.reportableWarnings, images: images)
+                          warnings: (plan.decision?.notes ?? []) + plan.fileNotes + labels.reportableWarnings, printOrder: plan.fileSet?.pages.printOrder, images: images)
     }
 
     func printClipboard(request: APIPrintRequest) async throws -> APIJob {
@@ -128,7 +128,7 @@ final class AppLabelService: LabelService {
         let job = JobFlow.makeJob(plan, store: store)
         job.sender = sender
         let id = UUID().uuidString
-        record(APIJob(id: id, created: Date(), source: source, status: .waiting, files: files.map(\.lastPathComponent),
+        record(APIJob(id: id, created: Date(), source: source, status: .waiting, files: plan.files.map(\.lastPathComponent),
                       printer: plan.printer.name, size: plan.options.size.description, copies: plan.copies, labels: 0,
                       codesFound: 0, codesVerified: 0, codesMissing: [], warnings: [], rule: plan.rule,
                       action: plan.review ? "review" : "countdown"))
@@ -168,6 +168,7 @@ final class AppLabelService: LabelService {
         r.codesMissing = counts.missing
         r.warnings = job.warnings
         r.labelDetails = job.labels.enumerated().map { Self.detail($1, index: $0) }
+        r.printOrder = job.fileSet?.pages.printOrder
         r.printer = job.printer.name
         r.size = job.options.size.description
         recent[i] = r
@@ -193,9 +194,9 @@ final class AppLabelService: LabelService {
         waiters.removeValue(forKey: id)?.resume()
     }
 
-    private static func compose(_ files: [URL], _ options: LabelOptions) async throws -> [ComposedLabel] {
+    private static func compose(_ files: [URL], _ options: LabelOptions, fileSet: FileSetJob?) async throws -> [ComposedLabel] {
         do {
-            return try await PrintJob.composeBounded(files, options)
+            return try await PrintJob.composeBounded(files, options, fileSet: fileSet)
         } catch let e as PrintJob.ComposeTimeout {
             throw APIError(status: 504, code: "compose_timeout", message: e.description)
         } catch {

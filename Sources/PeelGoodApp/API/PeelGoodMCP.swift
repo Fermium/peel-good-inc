@@ -66,6 +66,7 @@ enum MCPTools {
         "content_base64": ["type": "string", "description": "The file, base64. Up to 25 MB."],
         "filename": ["type": "string", "description": "Name for content_base64, with extension, for example label.pdf."],
         "path": ["type": "string", "description": "Absolute path to a PDF, SVG or image on this Mac. Needs \"Let MCP print files from this Mac\"."],
+        "paths": ["type": "array", "items": ["type": "string"], "description": "Several absolute paths to print as one job, such as the files of a file set. Needs \"Let MCP print files from this Mac\"."],
     ]
 
     static let copies: [String: JSONValue] = ["copies": ["type": "integer", "minimum": .number(Double(Limits.copies.lowerBound)), "maximum": .number(Double(Limits.copies.upperBound))]]
@@ -129,6 +130,16 @@ enum MCPTools {
         """
     }
 
+    static let fileSetFormat = """
+        A file set prints files that belong together as one job, page by page in groups: for each order its note, then its label. \
+        It is {name, isEnabled, files, order, keys, wait}. files is a regular expression for a file name, ignoring case: group 1 is what the files of one set share, group 2 says which file it is. \
+        order lists the group 2 values in print order. keys are regular expressions for page text, each with a group: pages where the same key finds the same value print together, and earlier keys win. \
+        wait is how many seconds a watched folder holds a file for the others, 1 to 60 (default 3). \
+        Groups follow the first file's pages. Every page prints once; what matches nothing prints last, with a warning. \
+        Each file follows its own rule; the rules need the same printer, size, copies and cut. \
+        Check a set with preview_label and paths: printOrder lists the pages.
+        """
+
     static let ruleInput: JSONValue = ["type": "object", "description": "Fields to set. Fields left out keep their value."]
 
     static func readOnly() -> MCPToolAnnotations { MCPToolAnnotations(readOnly: true, openWorld: false) }
@@ -187,6 +198,14 @@ enum MCPTools {
               inputSchema: schema(["id": ["type": "string"]], required: ["id"]), annotations: edits(destructive: true), .settings),
         entry(name: "reorder_rules", title: "Reorder rules", description: "Sets the rule order. List every rule id once." + settingsNote,
               inputSchema: schema(["ids": ["type": "array", "items": ["type": "string"]]], required: ["ids"]), annotations: edits(), .settings),
+        entry(name: "list_file_sets", title: "List file sets", description: "File sets in the order they're tried. " + fileSetFormat,
+              inputSchema: schema(), annotations: readOnly(), .none),
+        entry(name: "save_file_set", title: "Save file set",
+              description: "Adds a file set, or changes the one with the same name." + settingsNote + " " + fileSetFormat,
+              inputSchema: schema(["fileSet": ["type": "object", "description": "name, and the fields to set. Fields left out keep their value."]], required: ["fileSet"]),
+              annotations: edits(), .settings),
+        entry(name: "delete_file_set", title: "Delete file set", description: "Deletes a file set by name." + settingsNote,
+              inputSchema: schema(["name": ["type": "string"]], required: ["name"]), annotations: edits(destructive: true), .settings),
     ]
 
     static func entry(name: String, title: String, description: String, inputSchema: JSONValue, annotations: MCPToolAnnotations,
@@ -284,6 +303,14 @@ enum MCPTools {
         case "reorder_rules":
             guard let ids = try args.plain()["ids"] as? [String] else { throw APIError.badRequest("ids must be a list of rule ids.", code: "invalid_ids") }
             return .text(try config().reorderRules(ids).joined(separator: "\n"))
+        case "list_file_sets":
+            return .text(AppConfigurator.json(try config().listFileSets()))
+        case "save_file_set":
+            guard let set = try args.plain()["fileSet"] as? [String: Any] else { throw APIError.badRequest("fileSet must be an object.", code: "invalid_file_set") }
+            return .text(AppConfigurator.json(try config().saveFileSet(set)))
+        case "delete_file_set":
+            guard let name = args["name"]?.stringValue else { throw APIError.badRequest("name is required.", code: "invalid_name") }
+            return .text(try config().deleteFileSet(name))
         default:
             throw APIError.notFound("No tool named \(name).", code: "no_tool")
         }
@@ -334,12 +361,17 @@ enum MCPTools {
     private static func fileInput(_ args: MCPArguments) async throws -> APIInput.PrintInput {
         var r = try request(args)
         var local: [URL] = []
-        if let path = r.path, !path.isEmpty {
+        var paths = r.path.map { [$0] } ?? []
+        if let list = args["paths"], !list.isNull {
+            guard let more = list.arrayValue?.map(\.stringValue), !more.contains(nil) else { throw APIError.badRequest("paths must be a list of text.", code: "invalid_paths") }
+            paths += more.compactMap { $0 }
+        }
+        if !paths.isEmpty {
             guard MCPPermission.localFiles.isGranted else {
                 Log.warning(.api, "MCP path refused: needs \(MCPPermission.localFiles.settingTitle)")
                 throw MCPPermission.localFiles.refusal
             }
-            local.append(try APIInput.resolvePath(path))
+            local = try paths.map(APIInput.resolvePath)
         }
         r.path = nil
         var uploads: [(name: String, data: Data)] = []
@@ -353,8 +385,8 @@ enum MCPTools {
             throw APIError.badRequest("Pass content_base64 with filename, or a path.", code: "no_file")
         }
         try await FileAccess.check(local)
-        let request = r, files = uploads, paths = local
-        return try await Task.detached(priority: .userInitiated) { try APIInput.save(files, request: request, local: paths) }.value
+        let request = r, files = uploads, onDisk = local
+        return try await Task.detached(priority: .userInitiated) { try APIInput.save(files, request: request, local: onDisk) }.value
     }
 
     static func sniff(_ data: Data) -> String? { Intake.format(of: data)?.mimeType }

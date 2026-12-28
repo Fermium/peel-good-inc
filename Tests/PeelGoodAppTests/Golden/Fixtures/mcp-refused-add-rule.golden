@@ -5,7 +5,7 @@ request-header: Accept: application/json, text/event-stream
 request-header: Content-Type: application/json
 request-header: Mcp-Session-Id: <uuid>
 request-header: MCP-Protocol-Version: 2025-06-18
-request-body: {"id":5,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"rule":{"name":"x"}},"name":"add_rule"}}
+request-body: {"id":6,"jsonrpc":"2.0","method":"tools/call","params":{"arguments":{"rule":{"name":"x"}},"name":"add_rule"}}
 status: 200
 Content-Type: text/event-stream
 Cache-Control: no-cache, no-transform
@@ -16,11 +16,11 @@ WWW-Authenticate: (absent)
 Mcp-Session-Id: (present)
 header-names: cache-control, content-type, mcp-session-id, x-content-type-options
 body:
-id: 5_9
+id: 6_11
 data: 
 
-id: 5_10
+id: 6_12
 event: message
-data: {"id":5,"jsonrpc":"2.0","result":{"content":[{"text":"Set “Let MCP change settings” to For 45 Minutes or Always in Peel Good Inc. Settings > API, then try again. (permission_required)","type":"text"}],"isError":true}}
+data: {"id":6,"jsonrpc":"2.0","result":{"content":[{"text":"Set “Let MCP change settings” to For 45 Minutes or Always in Peel Good Inc. Settings > API, then try again. (permission_required)","type":"text"}],"isError":true}}
 
 

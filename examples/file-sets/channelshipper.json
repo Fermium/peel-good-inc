@@ -1,0 +1,11 @@
+{
+  "name": "ChannelShipper orders",
+  "files": "^(orders-[0-9-]+)-(label|cn|despatch-note)( ?\\([0-9]+\\))?\\.pdf$",
+  "order": ["despatch-note", "label", "cn"],
+  "keys": [
+    "(?:Channel Ref:|Customer Ref:\\s*[^\\n#]*#)\\s*#?([^\\s#]+)",
+    "(?:Order Number:|Customer Ref:)\\s*([^\\s#/]+)",
+    "\\b([A-Z]{2} ?(?:[0-9] ?){9}[A-Z]{2})\\b"
+  ],
+  "wait": 3
+}

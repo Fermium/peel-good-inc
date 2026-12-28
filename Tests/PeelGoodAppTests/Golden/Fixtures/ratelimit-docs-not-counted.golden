@@ -160,6 +160,48 @@ body:
         ],
         "type" : "object"
       },
+      "FileSet" : {
+        "description" : "Files that print as one job, page by page in groups. Groups follow the first file's pages. Every page prints once; what matches nothing prints last, with a warning.",
+        "properties" : {
+          "files" : {
+            "description" : "Regular expression for a file name, ignoring case. Group 1 is what the files of one set share, group 2 says which file it is.",
+            "type" : "string"
+          },
+          "isEnabled" : {
+            "description" : "Default true.",
+            "type" : "boolean"
+          },
+          "keys" : {
+            "description" : "Regular expressions for page text, each with a group. Pages where the same key finds the same value print together. Earlier keys win. Spaces and case in the value don't count.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "description" : "What the set is addressed by.",
+            "type" : "string"
+          },
+          "order" : {
+            "description" : "Group 2 values, in the order they print.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "wait" : {
+            "description" : "Seconds a watched folder holds a file for the others, 1 to 60. Default 3.",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "name",
+          "files",
+          "order",
+          "keys"
+        ],
+        "type" : "object"
+      },
       "Health" : {
         "properties" : {
           "http" : {
@@ -257,6 +299,13 @@ body:
           "printerJobID" : {
             "description" : "Job id from the print system.",
             "type" : "string"
+          },
+          "printOrder" : {
+            "description" : "When the files are a file set: the file and page of each label, in the order they print.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           },
           "rule" : {
             "description" : "The rule that matched, or Everything else.",
@@ -498,6 +547,13 @@ body:
           },
           "printer" : {
             "type" : "string"
+          },
+          "printOrder" : {
+            "description" : "When the files are a file set: the file and page of each label, in the order they print.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           },
           "rule" : {
             "description" : "The rule that matched, or Everything else.",
@@ -763,6 +819,268 @@ body:
         "summary" : "Get this document",
         "tags" : [
           "Docs"
+        ]
+      }
+    },
+    "/v1/file-sets" : {
+      "get" : {
+        "description" : "File sets in the order they're tried. The files of one set print as one job, page by page in groups, whether they're dropped, sent or found in a watched folder together.",
+        "operationId" : "listFileSets",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "example" : [
+                  {
+                    "files" : "^(batch-[0-9]+)-(note|label)\\.pdf$",
+                    "isEnabled" : true,
+                    "keys" : [
+                      "Order #([0-9]+)"
+                    ],
+                    "name" : "Orders",
+                    "order" : [
+                      "note",
+                      "label"
+                    ],
+                    "wait" : 3
+                  }
+                ],
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/FileSet"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "File sets."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Missing or wrong token."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Request from a browser or another host."
+          }
+        },
+        "summary" : "List file sets",
+        "tags" : [
+          "File sets"
+        ]
+      },
+      "post" : {
+        "description" : "Adds a file set, or changes the one with the same name; fields left out keep their value. Each file still follows its own rule. The rules need the same printer, size, copies and cut, or the files print one after another. Preview the files to see the order.",
+        "operationId" : "saveFileSet",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "example" : {
+                "files" : "^(batch-[0-9]+)-(note|label)\\.pdf$",
+                "isEnabled" : true,
+                "keys" : [
+                  "Order #([0-9]+)"
+                ],
+                "name" : "Orders",
+                "order" : [
+                  "note",
+                  "label"
+                ],
+                "wait" : 3
+              },
+              "schema" : {
+                "$ref" : "#/components/schemas/FileSet"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "files" : "^(batch-[0-9]+)-(note|label)\\.pdf$",
+                  "isEnabled" : true,
+                  "keys" : [
+                    "Order #([0-9]+)"
+                  ],
+                  "name" : "Orders",
+                  "order" : [
+                    "note",
+                    "label"
+                  ],
+                  "wait" : 3
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/FileSet"
+                }
+              }
+            },
+            "description" : "The file set as saved."
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "The set can't work. The message says why."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Missing or wrong token."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Request from a browser or another host."
+          }
+        },
+        "summary" : "Add or change a file set",
+        "tags" : [
+          "File sets"
+        ]
+      }
+    },
+    "/v1/file-sets/{name}" : {
+      "delete" : {
+        "description" : "Deletes a file set by name. Files and rules aren't touched.",
+        "operationId" : "deleteFileSet",
+        "parameters" : [
+          {
+            "description" : "The set's name.",
+            "example" : "Orders",
+            "in" : "path",
+            "name" : "name",
+            "required" : true,
+            "schema" : {
+              "description" : "The set's name.",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "message" : "Deleted Orders"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Message"
+                }
+              }
+            },
+            "description" : "Deleted."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Missing or wrong token."
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Request from a browser or another host."
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "error" : {
+                    "code" : "printer_not_found",
+                    "message" : "Printer Zebra not found."
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "No such file set."
+          }
+        },
+        "summary" : "Delete a file set",
+        "tags" : [
+          "File sets"
         ]
       }
     },
@@ -2166,6 +2484,9 @@ body:
       "name" : "Printers"
     },
     {
+      "name" : "File sets"
+    },
+    {
       "name" : "Printing"
     },
     {
@@ -2174,4 +2495,4 @@ body:
   ]
 }
 (trailing newline)
-body-sha256: e22448c414660e3cb5b725e75650827725d994e91c9d1276c7bb9c3f2963226f
+body-sha256: 39a674939a785f4acfa9f2beae7563457a20f3a26065e0776d17b6176af254e6

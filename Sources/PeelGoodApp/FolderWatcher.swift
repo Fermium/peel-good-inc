@@ -19,7 +19,14 @@ final class FolderWatcher: ObservableObject {
         }
     }
 
-    var onFile: (URL) -> Void = { _ in }
+    /// One file, or the files of one file set.
+    var onFiles: ([URL]) -> Void {
+        get { collector.onFiles }
+        set { collector.onFiles = newValue }
+    }
+    private lazy var collector = FileSetCollector(sets: { RuleEngine.shared.fileSets }) { [weak self] in
+        (self?.pending ?? []).map { URL(fileURLWithPath: $0) }
+    }
 
     private var stream: FSEventStreamRef?
     private var pending = Set<String>()
@@ -152,7 +159,55 @@ final class FolderWatcher: ObservableObject {
         if seen.count > 500 { seen.removeFirst(seen.count - 500) }
         settings.watchedSeen = seen
         Log.info(.files, "new file in \(url.deletingLastPathComponent().lastPathComponent): \(url.lastPathComponent)")
-        onFile(url)
+        collector.add(url)
+    }
+}
+
+/// Holds the files of a file set until they're all there, so they print as one job. Any other file goes straight on.
+@MainActor
+final class FileSetCollector {
+    var onFiles: ([URL]) -> Void = { _ in }
+    /// Replaces the set's own wait, in tests.
+    var wait: Duration?
+    private let sets: () -> [FileSet]
+    /// Files that are there but still being written.
+    private let arriving: () -> [URL]
+    private var held: [Key: [URL]] = [:]
+    private var timers: [Key: Task<Void, Never>] = [:]
+
+    private struct Key: Hashable { var folder, set, shared: String }
+
+    init(sets: @escaping () -> [FileSet], arriving: @escaping () -> [URL]) { (self.sets, self.arriving) = (sets, arriving) }
+
+    private func place(_ url: URL) -> (key: Key, set: FileSet)? {
+        for set in sets() {
+            if let m = set.member(url) {
+                return (Key(folder: url.deletingLastPathComponent().path, set: set.name, shared: m.shared.lowercased()), set)
+            }
+        }
+        return nil
+    }
+
+    func add(_ url: URL) {
+        guard let (key, set) = place(url) else { return onFiles([url]) }
+        held[key, default: []].append(url)
+        timers[key]?.cancel()
+        if Set(held[key]!.compactMap { set.member($0)?.part }).count == set.order.count { return release(key) }
+        let pause = wait ?? .seconds(set.waitUsed)
+        Log.info(.files, "\(url.lastPathComponent): waiting up to \(pause) for the rest of \"\(set.name)\"")
+        timers[key] = Task { [weak self] in
+            repeat {
+                try? await Task.sleep(for: pause)
+                if Task.isCancelled { return }
+            } while self?.arriving().contains { self?.place($0)?.key == key } == true
+            self?.release(key)
+        }
+    }
+
+    private func release(_ key: Key) {
+        timers[key] = nil
+        let files = held.removeValue(forKey: key) ?? []
+        if FileSetPages.find(files, in: sets()) != nil { onFiles(files) } else { files.forEach { onFiles([$0]) } }
     }
 }
 
@@ -171,7 +226,7 @@ extension FolderWatcher {
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
-    var onAction: (URL, _ print: Bool) -> Void = { _, _ in }
+    var onAction: ([URL], _ print: Bool) -> Void = { _, _ in }
     /// A notification for a remote label: its source and item, and whether Print was pressed.
     var onRemoteAction: (_ source: String, _ item: String, _ print: Bool) -> Void = { _, _, _ in }
 
@@ -185,8 +240,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                                           UNNotificationCategory(identifier: "remote", actions: [print, settings], intentIdentifiers: [])])
     }
 
-    func ask(_ url: URL, detail: String) {
-        post(title: url.lastPathComponent, body: detail, category: "label", id: url.path, info: ["path": url.path], file: url.lastPathComponent)
+    func ask(_ files: [URL], detail: String) {
+        guard let first = files.first else { return }
+        let title = first.lastPathComponent + (files.count > 1 ? " and \(files.count - 1) more" : "")
+        post(title: title, body: detail, category: "label", id: first.path, info: ["paths": files.map(\.path)], file: title)
     }
 
     /// Asks about a remote label. Settings › Remote lists it too, in case notifications are off.
@@ -199,7 +256,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         post(title: title, body: body, category: "", id: title, info: [:], file: title)
     }
 
-    private func post(title: String, body: String, category: String, id: String, info: [String: String], file: String) {
+    private func post(title: String, body: String, category: String, id: String, info: [String: Any], file: String) {
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             if let error { Log.error(.files, "notifications: \(error.localizedDescription)") }
@@ -223,8 +280,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             await MainActor.run { onRemoteAction(source, item, print) }
             return
         }
-        guard let path = info["path"] as? String else { return }
-        await MainActor.run { onAction(URL(fileURLWithPath: path), print) }
+        // "path" is from a notification posted by 0.9.3 or earlier.
+        guard let paths = info["paths"] as? [String] ?? (info["path"] as? String).map({ [$0] }) else { return }
+        await MainActor.run { onAction(paths.map { URL(fileURLWithPath: $0) }, print) }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {

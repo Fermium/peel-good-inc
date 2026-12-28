@@ -112,15 +112,41 @@ public struct RuleBook: Codable {
     public var rules: [Rule]
     /// "Everything else": always last, never deleted, has no conditions. Its saved outcome is ignored.
     public var fallback: Rule
+    /// Files that print together, page by page in groups. Tried in order, before the rules.
+    /// 0.9.3 and earlier skip this key when they read the file, and leave it out when they next save it.
+    public var fileSets: [FileSet] = []
 
     public static let defaultFallback = Rule(name: "Everything else", conditions: [])
 
-    public init(rules: [Rule] = [], fallback: Rule = RuleBook.defaultFallback) {
+    public init(rules: [Rule] = [], fallback: Rule = RuleBook.defaultFallback, fileSets: [FileSet] = []) {
         self.rules = rules
         self.fallback = fallback
+        self.fileSets = fileSets
     }
 
-    enum CodingKeys: String, CodingKey { case version, rules, fallback }
+    enum CodingKeys: String, CodingKey { case version, rules, fallback, fileSets }
+
+    /// A file set that can't be read is left out. It never costs the user their rules.
+    private struct Lenient: Decodable {
+        var set: FileSet?
+        init(from decoder: Decoder) throws { set = try? FileSet(from: decoder) }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        rules = try c.decode([Rule].self, forKey: .rules)
+        fallback = try c.decode(Rule.self, forKey: .fallback)
+        fileSets = ((try? c.decodeIfPresent([Lenient].self, forKey: .fileSets)) ?? []).compactMap(\.set)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(version, forKey: .version)
+        try c.encode(rules, forKey: .rules)
+        try c.encode(fallback, forKey: .fallback)
+        if !fileSets.isEmpty { try c.encode(fileSets, forKey: .fileSets) }
+    }
 
     /// The saved rules. A file that won't decode is set aside (rules.json.broken) when `setAsideBroken`,
     /// rather than overwritten later; readers that must not write (the CLI) leave it.
