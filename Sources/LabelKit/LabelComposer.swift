@@ -61,6 +61,9 @@ public struct LabelOptions: Sendable {
     public var crop: CropMode = .auto
     /// In `FitMode.direct` only: 100 is physical size, 95 a little smaller, 105 a little bigger.
     public var scalePercent: Double = 100
+    /// In `FitMode.cover` only: how much bigger, in percent, lining codes up with the dots may make the label.
+    public var coverGrowthPercent: Double = LabelOptions.defaultCoverGrowth
+    public static let defaultCoverGrowth = 5.0
     public var paddingMM: Double = 2
     public var rotation: RotationMode = .auto
     public var ink: InkMode = .auto
@@ -339,8 +342,8 @@ public enum LabelComposer {
             let limit: CGFloat = switch o.fit {
             case .fill: max(scale, min(CodeFit.fitLimit(content: content, crop: c, rotated: rotated, target: target, margin: 1 / dots),
                                        CodeFit.fitLimit(content: crop.ink.intersection(c), crop: c, rotated: rotated, target: nudged, margin: 1 / dots)))
-            // A whole dot more can be 40% more, which cut codes and addresses off (#47): at most 5%, as for shrinking.
-            case .cover: scale / CodeFit.maxShrink
+            // A whole dot more can be 40% more, which cut codes and addresses off (#47).
+            case .cover: scale * (1 + CGFloat(o.coverGrowthPercent) / 100)
             case .fitPage, .direct: scale
             }
             scale = CodeFit.snappedScale(scale, module: p.narrow, dotsPerPoint: dots, limit: limit,

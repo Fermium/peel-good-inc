@@ -262,6 +262,26 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(RuleOutcome().tag, .general, "a new rule follows General")
     }
 
+    /// Issue #47: how much Cover may enlarge a label for its codes. The rule's wins over the printer's; 5% by default.
+    func testCoverGrowthPrecedence() throws {
+        let settings = AppSettings.memory([:])
+        XCTAssertEqual(settings.options(for: Self.label).options.coverGrowthPercent, 5)
+        settings.setCoverGrowth(12, for: Self.label.name)
+        XCTAssertEqual(settings.options(for: Self.label).options.coverGrowthPercent, 12)
+
+        var rule = Rule(name: "Cover", conditions: [RuleCondition(field: .trigger, op: .is, values: [RuleTrigger.api.rawValue])])
+        rule.outcome.fit = .cover
+        func growth() throws -> Double? {
+            try RuleBook(rules: [rule]).decide(RuleContext(trigger: .api, fileName: "label.pdf", kind: .pdf), resolver: PrinterResolver(printers: Self.printers),
+                                               defaults: { _ in settings.options(for: Self.label).options })?.options.coverGrowthPercent
+        }
+        XCTAssertEqual(try growth(), 12, "the printer's")
+        rule.outcome.coverGrowth = 0
+        XCTAssertEqual(try growth(), 0, "the rule's")
+        rule = try JSONDecoder().decode(Rule.self, from: JSONEncoder().encode(rule))
+        XCTAssertEqual(rule.outcome.coverGrowth, 0, "saved with the rule")
+    }
+
     /// Issue #8: the call's fit and scale win over the rule's, which win over the printer's.
     func testPlacementPrecedence() throws {
         var rule = Rule(name: "As designed", conditions: [RuleCondition(field: .trigger, op: .is, values: [RuleTrigger.api.rawValue])])

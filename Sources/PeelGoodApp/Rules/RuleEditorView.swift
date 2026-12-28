@@ -247,6 +247,20 @@ struct OutcomeSections: View {
                 .help("100% prints 1 mm on the page as 1 mm on the label")
             }
 
+            if outcome.fit == .cover {
+                LabeledContent("Enlarge for barcodes") {
+                    HStack {
+                        Toggle("Printer's", isOn: Binding(get: { outcome.coverGrowth == nil }, set: { outcome.coverGrowth = $0 ? nil : LabelOptions.defaultCoverGrowth }))
+                            .toggleStyle(.checkbox)
+                        if outcome.coverGrowth != nil {
+                            NumberField(value: Binding(get: { outcome.coverGrowth ?? LabelOptions.defaultCoverGrowth }, set: { outcome.coverGrowth = $0 }),
+                                        range: Limits.coverGrowth, step: 1, decimals: 0, unit: "%")
+                        }
+                    }
+                }
+                .help("The most a label may grow to line its barcodes up with the printer's dots")
+            }
+
             Toggle("Snap barcodes to the printer's dots", isOn: Binding(get: { outcome.snap ?? true }, set: { outcome.snap = $0 ? nil : false }))
                 .help("Lines barcode bars up with the printer's dots")
 

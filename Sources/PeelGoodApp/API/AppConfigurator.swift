@@ -56,7 +56,7 @@ final class AppConfigurator {
                 let n = store.nudge(for: p)
                 return ["name": p.name, "displayName": p.displayName, "isLabelPrinter": p.isLabelPrinter,
                         "hidden": store.hiddenPrinters.contains(p.name), "size": store.size(for: p).description,
-                        "fit": store.fit(for: p).rawValue, "scale": store.scale(for: p), "ink": store.ink(for: p).rawValue,
+                        "fit": store.fit(for: p).rawValue, "scale": store.scale(for: p), "coverGrowth": store.coverGrowth(for: p), "ink": store.ink(for: p).rawValue,
                         "cutoff": store.cutoff(for: p), "toneGamma": store.toneGamma(for: p), "nudgeXmm": Double(n.x), "nudgeYmm": Double(n.y),
                         "darkness": store.darkness(for: p) ?? NSNull(), "printSpeed": store.printSpeed(for: p) ?? NSNull()]
             },
@@ -183,6 +183,9 @@ final class AppConfigurator {
             case "scale":
                 let v = try Self.number(value, key, Limits.scalePercent)
                 steps.append { self.change(label, self.store.scale(for: p), v) { self.store.setScale(v, for: p) } }
+            case "coverGrowth":
+                let v = try Self.number(value, key, Limits.coverGrowth)
+                steps.append { self.change(label, self.store.coverGrowth(for: p), v) { self.store.setCoverGrowth(v, for: p) } }
             case "ink":
                 let v = try Self.option { try OptionOverrides.ink(try Self.string(value, key)) }
                 steps.append { self.change(label, self.store.ink(for: p).rawValue, v.rawValue) { self.store.setInk(v, for: p) } }
@@ -320,6 +323,9 @@ final class AppConfigurator {
         }
         if let v = o["scale"], !(v is NSNull) {
             o["scale"] = try Self.number(v, "scale", Limits.scalePercent)
+        }
+        if let v = o["coverGrowth"], !(v is NSNull) {
+            o["coverGrowth"] = try Self.number(v, "coverGrowth", Limits.coverGrowth)
         }
         if let v = o["snap"], !(v is NSNull) {
             guard let n = v as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else {

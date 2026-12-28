@@ -245,6 +245,10 @@ final class Store: ObservableObject {
     func scale(for p: PrinterInfo) -> Double { settings.savedScale(p.name) ?? 100 }
     func setScale(_ v: Double, for p: PrinterInfo) { change { settings.setScale(v, for: p.name) } }
 
+    /// How much Cover may enlarge a label for its codes, in percent.
+    func coverGrowth(for p: PrinterInfo) -> Double { settings.savedCoverGrowth(p.name) ?? LabelOptions.defaultCoverGrowth }
+    func setCoverGrowth(_ v: Double, for p: PrinterInfo) { change { settings.setCoverGrowth(v, for: p.name) } }
+
     func ink(for p: PrinterInfo) -> InkMode { settings.savedInk(p.name) ?? .auto }
     func setInk(_ ink: InkMode, for p: PrinterInfo) { change { settings.setInk(ink, for: p.name) } }
 

@@ -23,11 +23,12 @@ private func cornerLabelPage() -> SourcePage {
     }
 }
 
-private func cover() throws -> ComposedLabel {
+private func cover(_ growth: Double? = nil) throws -> ComposedLabel {
     var o = LabelOptions()
     o.fit = .cover
     o.ink = .crisp
     o.nudgeMM = CGPoint(x: 2, y: 0)
+    if let growth { o.coverGrowthPercent = growth }
     return try LabelComposer.compose(cornerLabelPage(), o)
 }
 
@@ -35,9 +36,18 @@ private func cover() throws -> ComposedLabel {
 private func covering(_ label: ComposedLabel) -> CGFloat { max(288 / label.crop.rect.width, 432 / label.crop.rect.height) }
 
 @Test func coverGrowsAtMostFivePercentForBarcodes() throws {
+    #expect(LabelOptions().coverGrowthPercent == 5)
     let label = try cover()
     #expect(label.fit == .cover && label.expectedCodes.count == 2 && label.missingCodes.isEmpty, "\(label.placementSummary)")
-    #expect(label.scale >= covering(label) * CodeFit.maxShrink - 1e-9 && label.scale <= covering(label) / CodeFit.maxShrink + 1e-9, "\(label.scale)")
+    #expect(label.scale >= covering(label) * CodeFit.maxShrink - 1e-9 && label.scale <= covering(label) * 1.05 + 1e-9, "\(label.scale)")
+}
+
+@Test func coverGrowthIsASetting() throws {
+    #expect(try cover(0).scale <= covering(cover(0)) + 1e-9)
+    // Room for the next whole dot, which cuts a code off: that prints as Fill label instead of at 165%.
+    let roomy = try cover(100)
+    #expect(roomy.fit == .fill && roomy.missingCodes.isEmpty)
+    #expect(roomy.reportableWarnings.contains(LabelComposer.coverWarning))
 }
 
 /// A square page on a tall label: covering the label cuts off a code at the page's left edge.

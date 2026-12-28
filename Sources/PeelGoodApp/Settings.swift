@@ -394,6 +394,13 @@ struct PrinterDetail: View {
                     }
                     .help("100% prints 1 mm on the page as 1 mm on the label")
                 }
+                if store.fit(for: printer) == .cover {
+                    LabeledContent("Enlarge for barcodes") {
+                        NumberField(value: Binding(get: { store.coverGrowth(for: printer) }, set: { store.setCoverGrowth($0, for: printer) }),
+                                    range: Limits.coverGrowth, step: 1, decimals: 0, unit: "%")
+                    }
+                    .help("The most a label may grow to line its barcodes up with the printer's dots")
+                }
             }
             if printer.isLabelPrinter {
                 Section {
