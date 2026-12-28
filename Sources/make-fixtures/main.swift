@@ -167,3 +167,66 @@ try """
 """.write(to: dir.appendingPathComponent("gradient.svg"), atomically: true, encoding: .utf8)
 
 print("fixtures written to \(dir.path)")
+
+// A file set of two orders (#47), like a ChannelShipper bulk download: A4 Click & Drop labels with the label in the top-left corner,
+// 4x6 despatch notes and one CN23. Laid out like the real ones; every name, address and number is made up.
+// The label pages are in the other order, so matching is by reference and not by page number.
+// Copied to Tests/PeelGoodCoreTests/Fixtures/FileSets.
+let bulk = dir.appendingPathComponent("FileSets")
+try FileManager.default.createDirectory(at: bulk, withIntermediateDirectories: true)
+
+func bulkPDF(_ name: String, size: CGSize, pages: [(CGContext) -> Void]) {
+    var box = CGRect(origin: .zero, size: size)
+    let ctx = CGContext(bulk.appendingPathComponent(name) as CFURL, mediaBox: &box, nil)!
+    for draw in pages { ctx.beginPDFPage(nil); draw(ctx); ctx.endPDFPage() }
+    ctx.closePDF()
+}
+
+struct Order { var number, channel, tracking, name, city, country: String }
+let abroad = Order(number: "501", channel: "#9001", tracking: "LX 0000 0001 1GB", name: "Jane Doe", city: "Exempelstad", country: "SWEDEN")
+let home = Order(number: "502", channel: "#9002", tracking: "PG 0000 0002 2GB", name: "John Smith", city: "Exampleton", country: "UNITED KINGDOM")
+
+/// 233 x 364 pt of label at the top left of the page, as Click & Drop prints it on A4.
+func clickAndDrop(_ o: Order) -> (CGContext) -> Void {
+    { ctx in
+        ctx.saveGState()
+        ctx.translateBy(x: 32, y: 446)
+        ctx.setStrokeColor(gray: 0, alpha: 1)
+        ctx.stroke(CGRect(x: 0.5, y: 0.5, width: 232, height: 363))
+        text(ctx, "Delivered By Royal Mail", 100, 345, 9, bold: true)
+        text(ctx, "Tracked", 8, 330, 16, bold: true)
+        drawCode(ctx, code("CIQRCodeGenerator", "JGB \(o.tracking)"), in: CGRect(x: 6, y: 246, width: 66, height: 66))
+        let bars = code("CICode128BarcodeGenerator", o.tracking.replacingOccurrences(of: " ", with: ""))
+        drawCode(ctx, bars, in: CGRect(x: 40, y: 160, width: CGFloat(bars.width) * 0.652, height: 70))
+        text(ctx, o.tracking, 70, 146, 10)
+        for (i, line) in [o.name, "1 Example Street", o.city, o.country].enumerated() { text(ctx, line, 8, 126 - CGFloat(i) * 12, 10) }
+        text(ctx, "Customer Ref:", 8, 40, 8)
+        text(ctx, "\(o.number) / \(o.channel)", 8, 29, 8)
+        text(ctx, "Paid and printed from Click & Drop", 90, 10, 7)
+        ctx.restoreGState()
+    }
+}
+
+func despatchNote(_ o: Order) -> (CGContext) -> Void {
+    { ctx in
+        for (i, line) in ["Shipping Address", o.name, "1 Example Street", o.city, o.country, "", "Order Number: \(o.number)",
+                          "Channel Ref: \(o.channel)", "Despatch Date: 01/01/2026", "", "1 SKU-1 Sample item"].enumerated() {
+            text(ctx, line, 14, 400 - CGFloat(i) * 16, 10)
+        }
+    }
+}
+
+func customsForm(_ o: Order) -> (CGContext) -> Void {
+    { ctx in
+        text(ctx, "CUSTOMS DECLARATION CN23", 14, 400, 12, bold: true)
+        drawCode(ctx, code("CICode128BarcodeGenerator", o.tracking.replacingOccurrences(of: " ", with: "")), in: CGRect(x: 40, y: 320, width: 200, height: 56))
+        text(ctx, o.tracking, 90, 306, 10)
+        for (i, line) in ["TO", o.name, "1 Example Street", o.city, o.country, "EORI GB000000000000"].enumerated() { text(ctx, line, 14, 270 - CGFloat(i) * 14, 10) }
+    }
+}
+
+let stem = "orders-2026-01-01-12-00-00"
+let small = CGSize(width: 286.3, height: 430.867)
+bulkPDF("\(stem)-label.pdf", size: CGSize(width: 595, height: 842), pages: [clickAndDrop(home), clickAndDrop(abroad)])
+bulkPDF("\(stem)-despatch-note.pdf", size: small, pages: [despatchNote(abroad), despatchNote(home)])
+bulkPDF("\(stem)-cn.pdf", size: small, pages: [customsForm(abroad)])

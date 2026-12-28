@@ -97,6 +97,89 @@ final class JobFlowTests: XCTestCase {
         XCTAssertEqual(sent.all.count, 1, "nothing sent")
     }
 
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static func setFile(_ part: String) -> URL {
+        root.appendingPathComponent("Tests/PeelGoodCoreTests/Fixtures/FileSets/orders-2026-01-01-12-00-00-\(part).pdf")
+    }
+    static func exampleSet() throws -> FileSet {
+        try JSONDecoder().decode(FileSet.self, from: Data(contentsOf: root.appendingPathComponent("examples/file-sets/channelshipper.json")))
+    }
+
+    /// The files of a file set given together print as one job in groups, each file by its own rule (#47).
+    func testAFileSetPrintsInGroups() async throws {
+        func rule(_ part: String, _ fit: FitMode, _ action: RuleAction = .print) -> Rule {
+            var r = Rule(name: part, conditions: [RuleCondition(field: .name, op: .endsWith, values: ["-\(part)"])])
+            r.outcome.fit = fit
+            r.outcome.action = action
+            return r
+        }
+        service.rules.rules = [rule("label", .fill), rule("cn", .fitPage), rule("despatch-note", .direct)]
+        let files = [Self.setFile("cn"), Self.setFile("label"), Self.setFile("despatch-note")]
+        let request = APIPrintRequest(size: "4x6"), overrides = OptionOverrides(size: "4x6")
+        let plain = try await service.preview(files: files, request: request)
+        XCTAssertNil(plain.printOrder, "no file set, no grouping")
+        XCTAssertEqual(plain.warnings.filter { $0.contains("print") }, [])
+
+        service.rules.fileSets = [try Self.exampleSet()]
+        let job = try await service.print(files: files, request: request, source: APIJob.Source.upload)
+        XCTAssertEqual(job.status, .printed)
+        let details = try XCTUnwrap(job.labelDetails)
+        XCTAssertEqual(details.map(\.fit), ["direct", "fill", "fit-page", "direct", "fill"], "note, label, customs form, note, label")
+        XCTAssertEqual(details.map { $0.codes.first { $0.symbology == "Code128" }?.payload }, [nil, "LX000000011GB", "LX000000011GB", nil, "PG000000022GB"])
+        XCTAssertEqual(job.printOrder?.map { String($0.dropFirst("orders-2026-01-01-12-00-00-".count)) },
+                       ["despatch-note.pdf page 1", "label.pdf page 2", "cn.pdf page 1", "despatch-note.pdf page 2", "label.pdf page 1"])
+        XCTAssertTrue(sent.all[0].0.hasSuffix("orders-2026-01-01-12-00-00.label.pdf"), "\(sent.all)")
+        XCTAssertEqual(sent.all.count, 1, "one job")
+        XCTAssertEqual(job.rule, "despatch-note, label, cn")
+        let preview = try await service.preview(files: files, request: request)
+        XCTAssertEqual(preview.images.map(\.info), details)
+        XCTAssertEqual(preview.printOrder, job.printOrder)
+
+        // A rule that shows the preview holds the whole job, and a change there applies to every page.
+        service.rules.rules = [rule("label", .fill), rule("cn", .fitPage, .review)]
+        let made = try await JobFlow.plan(files, trigger: .drop, store: store, engine: service.rules, overrides: overrides)
+        let plan = try XCTUnwrap(made)
+        XCTAssertTrue(plan.review)
+        let shown = JobFlow.makeJob(plan, store: store)
+        shown.sender = { _, _, _, _, _ in "never" }
+        shown.start()
+        try await waitFor { shown.phase == .review }
+        shown.update { $0.fit = .fitPage }
+        try await waitFor { shown.phase == .review && shown.labels.allSatisfy { $0.fit == .fitPage } }
+        shown.cancel()
+
+        // Different copies can't share a job.
+        service.rules.rules[0].outcome.copies = 2
+        let apart = try await JobFlow.plan(files, trigger: .drop, store: store, engine: service.rules, overrides: overrides)
+        XCTAssertNil(try XCTUnwrap(apart).fileSet)
+        XCTAssertEqual(apart?.fileNotes, [FileSetPages.disagreement])
+    }
+
+    /// Watched folders hand a file set over once, when it's all there.
+    func testWatchedFileSetsArriveTogether() async throws {
+        var arriving: [URL] = [], handed: [[String]] = []
+        let set = try Self.exampleSet()
+        let collector = FileSetCollector(sets: { [set] }, arriving: { arriving })
+        collector.wait = .milliseconds(60)
+        collector.onFiles = { handed.append($0.map(\.lastPathComponent)) }
+        let label = Self.setFile("label"), note = Self.setFile("despatch-note"), cn = Self.setFile("cn")
+        collector.add(file)
+        XCTAssertEqual(handed.count, 1, "other files don't wait")
+        [cn, label, note].forEach(collector.add)
+        XCTAssertEqual(handed.last, [cn, label, note].map(\.lastPathComponent), "all three: no wait")
+        arriving = [note]
+        collector.add(label)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(handed.count, 2, "waits for a file still being written")
+        collector.add(note)
+        arriving = []
+        try await waitFor { handed.count == 3 }
+        XCTAssertEqual(handed.last, [label, note].map(\.lastPathComponent), "no customs forms")
+        collector.add(label)
+        try await waitFor { handed.count == 4 }
+        XCTAssertEqual(handed.last, [label.lastPathComponent], "alone")
+    }
+
     func testFitPageIsReportedAndPreviewMatchesThePrint() async throws {
         let request = APIPrintRequest(fit: "fit-page")
         let preview = try await service.preview(files: [file], request: request)

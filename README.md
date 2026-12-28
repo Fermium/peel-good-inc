@@ -85,6 +85,38 @@ Templates for Amazon returns, Royal Mail Click & Drop and shipping labels on Let
   </picture>
 </p>
 
+### File sets: print several files order by order
+
+Some shops download a day's orders as separate files, one with every packing note, one with every label. A file set tells *Peel Good Inc.* which files belong together, and it prints them page by page: the first order's note, its label, its customs form, then the next order.
+
+```json
+{
+  "name": "Orders",
+  "files": "^(batch-[0-9]+)-(note|label|form)\\.pdf$",
+  "order": ["note", "label", "form"],
+  "keys": ["Order #([0-9]+)", "Tracking: ([A-Z0-9 ]+)"],
+  "wait": 3
+}
+```
+
+- `files` is a regular expression for the file name. The first group is what the files of one set share, the second says which file it is.
+- `order` lists the second groups in the order they print. Files can be missing: not every batch has customs forms.
+- `keys` are regular expressions for the text on a page, each with a group. Pages where the same key finds the same value print together. Here the order number links a note to its label, and the tracking number links the label to its form.
+- `wait` is how many seconds a watched folder holds a file for the others, 1 to 60.
+
+Every page prints once. Pages that match nothing print last, and a page with no key text stays with the page before it; the preview says so in both cases. Each file follows its own rule, and the rules need the same printer, size, copies and cut.
+
+Try a set, check the order it lists, then save it. Saving needs the app running with its HTTP API on:
+
+```sh
+peelgood preview batch-7-*.pdf --file-set orders.json
+peelgood add-file-set orders.json
+```
+
+`peelgood file-sets` lists them and `peelgood remove-file-set Orders` deletes one. The MCP tools `save_file_set`, `list_file_sets` and `delete_file_set` and the HTTP API's `/v1/file-sets` do the same. They're saved in `rules.json` next to the rules. Version 0.9.3 and earlier ignore them, and drop them if you edit a rule there.
+
+[examples/file-sets/channelshipper.json](examples/file-sets/channelshipper.json) is a set for ChannelShipper's bulk download.
+
 ## Zebra printers
 
 macOS ships drivers for Zebra printers through CUPS, but they suffer from long-documented bugs and limitations in the way they render labels ([apple/cups#5092](https://github.com/apple/cups/issues/5092), [apple/cups#6113](https://github.com/apple/cups/issues/6113)), which make them close to unusable for barcodes. *Peel Good Inc.* skips them and sends each label to the printer as ZPL, dot for dot, over USB or the network.

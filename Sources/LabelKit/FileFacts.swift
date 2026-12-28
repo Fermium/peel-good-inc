@@ -49,6 +49,13 @@ public enum FileFacts {
         return textRecognition.run { recognizedText(url) }
     }
 
+    /// The text of every page, one entry per label the file makes. nil when it couldn't be read in time.
+    public static func pageTexts(in url: URL) -> [String]? {
+        guard url.pathExtension.lowercased() == "pdf" else { return text(in: url, raster: url.pathExtension.lowercased() != "svg").map { [$0] } }
+        guard let doc = PDFDocument(url: url) else { return [] }
+        return (0..<doc.pageCount).map { doc.page(at: $0)?.string ?? "" }
+    }
+
     /// Text Vision finds in an image, scaled down to `maxTextPixels` and turned upright first.
     static func recognizedText(_ url: URL) -> String {
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,

@@ -1,0 +1,23 @@
+request: POST /v1/file-sets
+request-host: 127.0.0.1:<port>
+request-header: Authorization: Bearer <token>
+request-header: Content-Type: application/json
+request-body: {"name": "My orders", "order": ["note"]}
+status: 400
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+Retry-After: (absent)
+Allow: (absent)
+WWW-Authenticate: (absent)
+Mcp-Session-Id: (absent)
+header-names: cache-control, content-type, x-content-type-options
+body:
+{
+  "error" : {
+    "code" : "invalid_file_set",
+    "message" : "order needs two or more different names, in the order they print"
+  }
+}
+(trailing newline)
+body-sha256: 4449a84284c01733347e3a13c420b499303bcd37d5be5965068aec21f91937da

@@ -15,6 +15,9 @@ final class RuleEngine: ObservableObject {
     /// "Everything else": always last, never deleted, has no conditions.
     @Published var fallback: Rule { didSet { scheduleSave() } }
 
+    /// Files that print together (`FileSet`). Changed over MCP, the HTTP API and the command line.
+    @Published var fileSets: [FileSet] { didSet { scheduleSave() } }
+
     let fileURL: URL?
     private var saveTask: Task<Void, Never>?
 
@@ -24,6 +27,7 @@ final class RuleEngine: ObservableObject {
         let loaded = fileURL.flatMap { RuleBook.load(from: $0) }
         rules = loaded?.rules ?? []
         fallback = loaded?.fallback ?? RuleBook.defaultFallback
+        fileSets = loaded?.fileSets ?? []
         // One-time: a rules.json from 0.5.4 or earlier is saved again with today's placement names
         // (its fit becomes fill, its fill becomes cover), so it prints exactly as before.
         if let url = fileURL, loaded != nil, RuleBook.needsMigration(url) {
@@ -34,7 +38,7 @@ final class RuleEngine: ObservableObject {
 
     nonisolated static var defaultFileURL: URL { AppPaths.rulesFile }
 
-    var book: RuleBook { RuleBook(rules: rules, fallback: fallback) }
+    var book: RuleBook { RuleBook(rules: rules, fallback: fallback, fileSets: fileSets) }
 
     /// True if any enabled rule looks at codes, so `RuleContext.inspect` should run detection.
     var needsCodes: Bool { book.needsCodes }

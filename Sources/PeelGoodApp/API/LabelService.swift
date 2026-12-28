@@ -128,6 +128,7 @@ struct APIJob: Codable, Sendable, Equatable, Identifiable {
     var rule: String?
     var action: String?
     var labelDetails: [APILabelInfo]?
+    var printOrder: [String]?
 }
 
 struct APILabelInfo: Codable, Sendable, Equatable {
@@ -207,6 +208,7 @@ struct APIPreview: Codable, Sendable, Equatable {
     var codesVerified: Int
     var codesMissing: [String]
     var warnings: [String]
+    var printOrder: [String]?
     var images: [APILabelPreview]
 }
 

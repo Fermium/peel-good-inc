@@ -51,6 +51,18 @@ final class PeelGoodHandler: APIHandler {
             case "removeBrotherPrinter":
                 guard let c = APIController.shared.configurator else { return notReady }
                 return .json(["message": try c.removeBrother(params["name"] ?? "")])
+            case "listFileSets":
+                guard let c = APIController.shared.configurator else { return notReady }
+                return APIReply(status: 200, headers: [("Content-Type", "application/json")], body: Data(AppConfigurator.json(try c.listFileSets()).utf8))
+            case "saveFileSet":
+                guard let c = APIController.shared.configurator else { return notReady }
+                guard let body = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] else {
+                    throw APIError.badRequest("Send the file set as JSON.", code: "invalid_file_set")
+                }
+                return APIReply(status: 200, headers: [("Content-Type", "application/json")], body: Data(AppConfigurator.json(try c.saveFileSet(body)).utf8))
+            case "deleteFileSet":
+                guard let c = APIController.shared.configurator else { return notReady }
+                return .json(["message": try c.deleteFileSet(params["name"] ?? "")])
             case "print":
                 let input = try await APIInput.parse(r)
                 var job: APIJob?

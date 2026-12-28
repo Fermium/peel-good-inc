@@ -124,6 +124,70 @@ final class RunTests: XCTestCase {
         XCTAssertNil(json["history"], "dry runs aren't saved")
     }
 
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    /// The files of a file set print in groups, each by its own rule (#47). Two orders, one abroad.
+    func testAFileSetPrintsInGroups() throws {
+        let files = ["label", "cn", "despatch-note"].map { Self.root.appendingPathComponent("Tests/PeelGoodCoreTests/Fixtures/FileSets/orders-2026-01-01-12-00-00-\($0).pdf").path }
+        let example = Self.root.appendingPathComponent("examples/file-sets/channelshipper.json")
+        let expected = ["despatch-note.pdf page 1", "label.pdf page 2", "cn.pdf page 1", "despatch-note.pdf page 2", "label.pdf page 1"]
+            .map { "orders-2026-01-01-12-00-00-\($0)" }
+        let support = tmp.appendingPathComponent("support"), out = tmp.appendingPathComponent("out").path
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        func rules(labelCopies: Int) throws {
+            func rule(_ n: Int, _ name: String, _ outcome: String) -> String {
+                #"{"id": "0000000\#(n)-1111-1111-1111-111111111111", "name": "\#(name)", "isEnabled": true, "matchAll": true, "conditions": [{"id": "0000000\#(n)-2222-2222-2222-222222222222", "field": "name", "op": "endsWith", "values": ["-\#(name)"], "number": 1}], "outcome": {\#(outcome), "tag": "default"}}"#
+            }
+            let text = #"{"version": 2, "fallback": {"id": "00000000-0000-0000-0000-000000000000", "name": "Everything else", "isEnabled": true, "matchAll": true, "conditions": [], "outcome": {"copies": 1}}, "rules": ["#
+                + [rule(1, "label", #""fit": "fill", "copies": \#(labelCopies)"#), rule(2, "despatch-note", #""fit": "direct", "copies": 1"#), rule(3, "cn", #""fit": "fit-page", "copies": 1"#)].joined(separator: ",")
+                + #"], "fileSets": [\#(try String(contentsOf: example, encoding: .utf8))]}"#
+            try text.write(to: support.appendingPathComponent("rules.json"), atomically: true, encoding: .utf8)
+        }
+        func json(_ args: [String]) throws -> [String: Any] {
+            let r = try run(args + ["--json", "-o", out])
+            if r.code == 3 { throw XCTSkip("no label printer: \(r.err)") }
+            XCTAssertEqual(r.code, 0, r.err)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(r.out.utf8)) as? [String: Any])
+        }
+        // Tried from its file, before the app has it.
+        let tried = try run(["preview"] + files + ["--file-set", example.path, "-o", out])
+        XCTAssertEqual(tried.code, 0, tried.err)
+        XCTAssertTrue(tried.out.contains("“ChannelShipper orders” prints in this order:\n  1. \(expected[0])\n  2. \(expected[1])"), tried.out)
+
+        try rules(labelCopies: 1)
+        let listed = try run(["file-sets"])
+        XCTAssertTrue(listed.out.hasPrefix("ChannelShipper orders\n"), listed.out)
+        for args in [["preview"] + files, ["print"] + files + ["--dry-run"]] {
+            let report = try json(args)
+            XCTAssertEqual(report["printOrder"] as? [String], expected)
+            let fits = (report["files"] as? [[String: Any]] ?? []).map { (($0["pages"] as? [[String: Any]])?.first?["fit"] as? String) ?? "" }
+            // Rules need a printer to decide on; without one (CI) the pages keep the defaults, in the same order.
+            XCTAssertEqual(fits, report["printer"] == nil ? ["fill", "fill", "fill"] : ["direct", "fill", "fit-page"], "each file by its own rule")
+            let pdf = URL(fileURLWithPath: try XCTUnwrap(report["pdf"] as? String))
+            XCTAssertEqual(pdf.lastPathComponent, "orders-2026-01-01-12-00-00.label.pdf")
+            XCTAssertEqual(CGPDFDocument(pdf as CFURL)?.numberOfPages, 5)
+        }
+        let typed = try json(["preview"] + files + ["--fit", "fill"])
+        XCTAssertEqual((typed["files"] as? [[String: Any]] ?? []).compactMap { (($0["pages"] as? [[String: Any]])?.first?["fit"] as? String) }, ["fill", "fill", "fill"], "options typed win")
+        XCTAssertNil(try json(["preview"] + files + ["--no-rules"])["printOrder"])
+
+        // One job has one number of copies: rules that differ keep the files as they were, and say so.
+        try rules(labelCopies: 2)
+        let apart = try json(["preview"] + files)
+        guard apart["printer"] != nil else { return }
+        XCTAssertNil(apart["printOrder"])
+        XCTAssertTrue((apart["notes"] as? [String] ?? []).contains { $0.contains("so they print one after another") })
+    }
+
+    func testABadFileSetSaysWhy() throws {
+        let bad = tmp.appendingPathComponent("bad.json")
+        try #"{"name": "Bad", "files": "(a)", "order": ["a", "b"], "keys": ["(x)"]}"#.write(to: bad, atomically: true, encoding: .utf8)
+        let r = try run(["add-file-set", bad.path])
+        XCTAssertEqual(r.code, 4)
+        XCTAssertTrue(r.err.contains("files needs two groups in ( )"), r.err)
+        XCTAssertTrue(try run(["file-sets"]).out.hasPrefix("No file sets"))
+    }
+
     /// `peelgood sizes` marks the size the app really prints at: 4x6 when nothing is saved.
     func testSizesMarksWhatTheAppPrints() throws {
         let r = try run(["sizes", "--json"])

@@ -69,6 +69,8 @@ enum PeelGoodAPI {
         Field("warnings", .array(.string()), required: true),
     ]
 
+    static let printOrderHelp = "When the files are a file set: the file and page of each label, in the order they print."
+
     static let components: [(String, Schema)] = [
         ("Health", .object([
             Field("status", .string("Always ok.", values: ["ok"]), required: true),
@@ -107,6 +109,14 @@ enum PeelGoodAPI {
             Field("tape", .string("Loaded tape, as last reported.")),
             Field("tested", .boolean("Someone has printed on this model with Peel Good."), required: true),
         ])),
+        ("FileSet", .object([
+            Field("name", .string("What the set is addressed by."), required: true),
+            Field("isEnabled", .boolean("Default true.")),
+            Field("files", .string("Regular expression for a file name, ignoring case. Group 1 is what the files of one set share, group 2 says which file it is."), required: true),
+            Field("order", .array(.string(), "Group 2 values, in the order they print."), required: true),
+            Field("keys", .array(.string(), "Regular expressions for page text, each with a group. Pages where the same key finds the same value print together. Earlier keys win. Spaces and case in the value don't count."), required: true),
+            Field("wait", .number("Seconds a watched folder holds a file for the others, 1 to 60. Default 3.")),
+        ], "Files that print as one job, page by page in groups. Groups follow the first file's pages. Every page prints once; what matches nothing prints last, with a warning.")),
         ("Message", .object([
             Field("message", .string(), required: true),
         ])),
@@ -165,6 +175,7 @@ enum PeelGoodAPI {
             Field("action", .string("countdown: prints after the countdown unless cancelled. review: waits for Print in the preview.",
                                     values: ["countdown", "review"])),
             Field("labelDetails", .array(.ref("LabelInfo"), "Per label, once composed.")),
+            Field("printOrder", .array(.string(), printOrderHelp)),
         ])),
         ("LabelInfo", .object(labelInfoFields)),
         ("LabelPreview", .object(labelInfoFields + [
@@ -183,6 +194,7 @@ enum PeelGoodAPI {
             Field("codesVerified", .integer(), required: true),
             Field("codesMissing", .array(.string()), required: true),
             Field("warnings", .array(.string()), required: true),
+            Field("printOrder", .array(.string(), printOrderHelp)),
             Field("images", .array(.ref("LabelPreview")), required: true),
         ])),
         ("Error", .object([
@@ -224,6 +236,9 @@ enum PeelGoodAPI {
                                          "serial": "D5G936714", "usb": "000D5G936714", "host": "192.168.1.60", "prefers": "usb",
                                          "tape": "24 mm black on white", "tested": true]
         static let removed: JSONValue = ["message": "Removed Brother PT-P750W (Brother_D5G936714). The printer isn't changed."]
+        static let fileSet: JSONValue = ["name": "Orders", "isEnabled": true, "files": "^(batch-[0-9]+)-(note|label)\\.pdf$", "order": ["note", "label"],
+                                         "keys": ["Order #([0-9]+)"], "wait": 3]
+        static let deletedSet: JSONValue = ["message": "Deleted Orders"]
         static let printer = json(printerValue)
         static let size = json(sizeValue)
         static let health = json(healthValue)
@@ -291,6 +306,17 @@ enum PeelGoodAPI {
                  parameters: [param(name: "name", location: .path, required: true,
                                     schema: .string("Name, display name or serial number."), example: "Brother_D5G936714")],
                  responses: [ok("Removed.", .ref("Message"), Example.removed), error(404, "No such Brother printer.")] + common),
+        sample(verb: .get, path: "/v1/file-sets", operationID: "listFileSets", tag: "File sets", summary: "List file sets",
+                 detail: "File sets in the order they're tried. The files of one set print as one job, page by page in groups, whether they're dropped, sent or found in a watched folder together.",
+                 responses: [ok("File sets.", .array(.ref("FileSet")), .array([Example.fileSet]))] + common),
+        sample(verb: .post, path: "/v1/file-sets", operationID: "saveFileSet", tag: "File sets", summary: "Add or change a file set",
+                 detail: "Adds a file set, or changes the one with the same name; fields left out keep their value. Each file still follows its own rule. The rules need the same printer, size, copies and cut, or the files print one after another. Preview the files to see the order.",
+                 body: [json(.ref("FileSet"), Example.fileSet)], bodyRequired: true,
+                 responses: [ok("The file set as saved.", .ref("FileSet"), Example.fileSet), error(400, "The set can't work. The message says why.")] + common),
+        sample(verb: .delete, path: "/v1/file-sets/{name}", operationID: "deleteFileSet", tag: "File sets", summary: "Delete a file set",
+                 detail: "Deletes a file set by name. Files and rules aren't touched.",
+                 parameters: [param(name: "name", location: .path, required: true, schema: .string("The set's name."), example: "Orders")],
+                 responses: [ok("Deleted.", .ref("Message"), Example.deletedSet), error(404, "No such file set.")] + common),
         sample(verb: .post, path: "/v1/print", operationID: "print", tag: "Printing", summary: "Print a file",
                  detail: "Prints files sent with the request, as multipart form data or as the raw body. Every page of every file prints. It goes through the rules (How it arrives: From another app) and the popover like a dropped file: the countdown can be cancelled, and when Before printing is Show preview, or a rule shows the preview or asks, it waits for Print. The reply comes when the job ends, or after 120 seconds with status waiting. Files on this Mac, the clipboard and reprinting aren't available over HTTP.",
                  parameters: optionParameters,
