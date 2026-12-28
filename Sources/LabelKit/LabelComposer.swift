@@ -14,6 +14,7 @@ public enum FitMode: String, CaseIterable, Sendable {
     /// doesn't match the label's, centred; whatever falls off the label is clipped and reported (`ComposedLabel.clip`).
     case direct
     /// Cover: trim white margins, then scale until the label is covered; the overflow is cut off.
+    /// A page whose codes wouldn't scan that way prints as Fill label instead, with a warning (#47).
     /// Called "fill" up to 0.5.4: saved settings and rules from then are read as cover (`init(legacy:)`).
     case cover
 
@@ -174,7 +175,7 @@ public struct ComposedLabel {
     /// Codes and their quiet zones in bitmap pixels (row 0 at the top). Photo and Halftone
     /// threshold these exactly like Crisp.
     public let codeAreas: [CGRect]
-    public let warnings: [String]
+    public internal(set) var warnings: [String]
 
     /// White margins were cut off: the crop is smaller than the page.
     public var trimmed: Bool {
@@ -221,7 +222,30 @@ public enum LabelComposer {
         public var recoverySuggestion: String? { fix }
     }
 
+    /// Cover never costs a code: when one is cut off, or too close to the edge to scan, and Fill label keeps it,
+    /// the page prints as Fill label and says so (#47).
     public static func compose(_ page: SourcePage, _ o: LabelOptions) throws -> ComposedLabel {
+        guard o.fit == .cover else { return try composeBest(page, o) }
+        let covered = Result { try composeBest(page, o) }
+        if case .success(let label) = covered, label.missingCodes.isEmpty { return label }
+        if case .failure(let error) = covered {
+            guard case Failed.codeOffLabel = error else { throw error }
+        }
+        var fill = o
+        fill.fit = .fill
+        guard var filled = try? composeBest(page, fill) else { return try covered.get() }
+        switch covered {
+        case .success(let label): if filled.missingCodes.count >= label.missingCodes.count { return label }
+        // Shrunk until its codes are too small to print isn't a way out: the label is for bigger media (#31).
+        case .failure(let error): if !filled.missingCodes.isEmpty || filled.codeReports.contains(where: { $0.severity == .error }) { throw error }
+        }
+        filled.warnings.insert(coverWarning, at: 0)
+        return filled
+    }
+
+    static let coverWarning = "Cover would cut off a code, so this label prints as Fill label"
+
+    private static func composeBest(_ page: SourcePage, _ o: LabelOptions) throws -> ComposedLabel {
         let label = try compose(page, o, redraw: true)
         // A redrawn code that no longer scans means the redraw went wrong: fall back to the drawing as is.
         let broken = label.missingCodes.contains { m in label.codeReports.contains { $0.payload == m.payload && $0.redrawn } }
@@ -315,7 +339,8 @@ public enum LabelComposer {
             let limit: CGFloat = switch o.fit {
             case .fill: max(scale, min(CodeFit.fitLimit(content: content, crop: c, rotated: rotated, target: target, margin: 1 / dots),
                                        CodeFit.fitLimit(content: crop.ink.intersection(c), crop: c, rotated: rotated, target: nudged, margin: 1 / dots)))
-            case .cover: .infinity
+            // A whole dot more can be 40% more, which cut codes and addresses off (#47): at most 5%, as for shrinking.
+            case .cover: scale / CodeFit.maxShrink
             case .fitPage, .direct: scale
             }
             scale = CodeFit.snappedScale(scale, module: p.narrow, dotsPerPoint: dots, limit: limit,

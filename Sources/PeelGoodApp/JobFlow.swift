@@ -27,8 +27,18 @@ struct JobPlan {
     var optionsWithoutFile: LabelOptions?
     /// What the files' settings couldn't do here, and what reading them ignored.
     var fileNotes: [String] = []
+    /// A ChannelShipper bulk download, printed order by order. `options` and `decision` are its label file's.
+    var bulk: BulkJob?
     /// The matching rule's name, "Everything else", or nil for reprints and test labels.
     var rule: String? { decision?.ruleName }
+}
+
+/// How a bulk download prints: its page order, and each file's options and tag from its own rule.
+struct BulkJob: Sendable {
+    var orders: BulkOrders
+    /// For each of `orders.files`.
+    var options: [LabelOptions]
+    var tags: [RuleTag]
 }
 
 /// The steps every print shares, whether the file was dropped or arrived over the API:
@@ -86,10 +96,16 @@ enum JobFlow {
                      overrides: OptionOverrides = OptionOverrides(), copies: Int? = nil, review: Bool = false,
                      action: RuleAction? = nil, fileSettings useFileSettings: Bool = true) async throws -> JobPlan? {
         let settings = useFileSettings ? try await readFileSettings(files) : nil
+        var ungrouped: String?
+        if settings?.usable != true, let orders = await readOrders(files) {
+            if let plan = try await bulkPlan(orders, trigger: trigger, store: store, engine: engine, forcedPrinter: forcedPrinter,
+                                             overrides: overrides, copies: copies, review: review, action: action) { return plan }
+            ungrouped = BulkOrders.disagreement
+        }
         let fileGivesSize = settings.map { $0.usable && $0.record.width != nil && $0.record.media != nil } ?? false
         guard let d = try await decide(files, trigger: trigger, store: store, engine: engine, forcedPrinter: forcedPrinter,
                                        sizeGiven: overrides.size != nil || fileGivesSize) else { return nil }
-        var fileNotes = settings?.readNotes ?? []
+        var fileNotes = (settings?.readNotes ?? []) + (ungrouped.map { [$0] } ?? [])
         var options: LabelOptions
         var without: LabelOptions?
         if let settings, settings.usable {
@@ -113,6 +129,36 @@ enum JobFlow {
         return JobPlan(files: files, printer: d.printer, options: options, copies: try copies.map { try OptionOverrides.copies($0) } ?? d.copies,
                        action: action, review: review || store.alwaysReview || action != .print, decision: d,
                        fileSettings: settings?.usable == true ? settings : nil, optionsWithoutFile: without, fileNotes: fileNotes)
+    }
+
+    /// One job for a bulk download, with each file's own rule for its pages; nil when the rules can't share a job.
+    private static func bulkPlan(_ orders: BulkOrders, trigger: RuleTrigger, store: Store, engine: RuleEngine, forcedPrinter: PrinterInfo?,
+                                 overrides: OptionOverrides, copies: Int?, review: Bool, action: RuleAction?) async throws -> JobPlan? {
+        var decisions: [RuleDecision] = []
+        for file in orders.files {
+            guard let d = try await decide([file], trigger: trigger, store: store, engine: engine, forcedPrinter: forcedPrinter,
+                                           sizeGiven: overrides.size != nil) else { return nil }
+            decisions.append(d)
+        }
+        guard BulkOrders.agree(decisions, copiesGiven: copies != nil) else { return nil }
+        let options = try decisions.map { try overrides.apply(to: $0.options, on: $0.printer) }
+        var main = decisions[orders.labelFile]
+        main.notes = decisions.flatMap(\.notes).reduce(into: []) { if !$0.contains($1) { $0.append($1) } } + orders.notes
+        // The most careful of the rules' actions: ask, then preview, then print.
+        let action = action ?? [.ask, .review].first { a in decisions.contains { $0.action == a } } ?? .print
+        Log.info(.rules, "\(orders.source.lastPathComponent): \(orders.pages.count) pages from \(orders.files.count) files, grouped by order")
+        return JobPlan(files: orders.files, printer: main.printer, options: options[orders.labelFile],
+                       copies: try copies.map { try OptionOverrides.copies($0) } ?? main.copies, action: action,
+                       review: review || store.alwaysReview || action != .print, decision: main,
+                       bulk: BulkJob(orders: orders, options: options, tags: decisions.map(\.tag)))
+    }
+
+    nonisolated private static func readOrders(_ files: [URL]) async -> BulkOrders? {
+        guard BulkOrders.isSet(files) else { return nil }
+        return await Bounded.run(on: inspection, limit: inspectionLimit) { BulkOrders.read(files) } fallback: {
+            Log.warning(.rules, "reading \(files.map(\.lastPathComponent).joined(separator: ", ")) took over \(Int(inspectionLimit)) s; not grouped by order")
+            return nil
+        }
     }
 
     /// Reads the files' print settings off the main thread. Two files for different tapes are refused.
@@ -180,6 +226,7 @@ enum JobFlow {
         job.fileSettings = plan.fileSettings
         job.optionsWithFile = plan.fileSettings == nil ? nil : plan.options
         job.optionsWithoutFile = plan.optionsWithoutFile
+        job.bulk = plan.bulk
         let tag = (plan.decision?.tag ?? .general).resolve(store.settings)
         job.onSent = { [weak job] url in
             guard let job else { return }
@@ -187,7 +234,13 @@ enum JobFlow {
             if job.usesFileSettings, let record = job.fileSettings?.record { History.saveSettings(record, beside: url) }
             Sounds.play(Sounds.sent, if: store.playSounds)
             // A dry run prints nothing, so it doesn't tag, rename or move the user's files either.
-            if !PrintJob.isDryRun { AfterPrint.apply(to: job.files, store: store, tag: tag) }
+            if !PrintJob.isDryRun {
+                if let bulk = plan.bulk {
+                    for (file, tag) in zip(bulk.orders.files, bulk.tags) { AfterPrint.apply(to: [file], store: store, tag: tag.resolve(store.settings)) }
+                } else {
+                    AfterPrint.apply(to: job.files, store: store, tag: tag)
+                }
+            }
             History.prune(keepingDays: store.historyDays)
         }
         return job

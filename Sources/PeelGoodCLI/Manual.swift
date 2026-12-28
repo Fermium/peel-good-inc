@@ -167,7 +167,7 @@ public enum Manual {
 
     public static let layout: [CLIOption] = [
         printer, size,
-        CLIOption("fit", value: "MODE", help: "fill trims white margins and enlarges to the label edges; fit-page prints the whole page, shrunk only if needed; direct prints at physical size (see --scale), clipping what doesn't fit; cover trims and covers the label. fit and as-is still work. Default: the rule's, else the printer's, else fill.", choices: choices(FitMode.self)),
+        CLIOption("fit", value: "MODE", help: "fill trims white margins and enlarges to the label edges; fit-page prints the whole page, shrunk only if needed; direct prints at physical size (see --scale), clipping what doesn't fit; cover trims and covers the label, or fills it where covering would cut off a code. fit and as-is still work. Default: the rule's, else the printer's, else fill.", choices: choices(FitMode.self)),
         CLIOption("scale", value: "PERCENT", help: "With --fit direct: percent of physical size, \(Int(Limits.scalePercent.lowerBound)) to \(Int(Limits.scalePercent.upperBound)). Default 100 (1 mm on the page is 1 mm on the label)."),
         CLIOption("crop", value: "MODE", help: "auto finds the label or code on the page, content trims margins, none keeps the page.",
                   choices: choices(CropMode.self)),
@@ -192,7 +192,7 @@ public enum Manual {
 
     public static let commands: [CLICommand] = [
         CLICommand("print", aliases: ["p"], group: .labels, summary: "Print files as labels",
-                   discussion: "Finds the label on each page, fits it to the label size and sends it to the printer. Every page becomes a label. When the app has rules, the first file's matching rule picks the printer, size, fit, ink and copies, as if it were dropped. Print settings saved in the files (Peel Good label metadata, as Millet's tape labels carry) win over the rules, and options you pass win over both. All the files print as one job, as a drop of several files does in the app: one PDF, sent once with the copies, saved to History once and made Reprint Last Label.",
+                   discussion: "Finds the label on each page, fits it to the label size and sends it to the printer. Every page becomes a label. When the app has rules, the first file's matching rule picks the printer, size, fit, ink and copies, as if it were dropped. Print settings saved in the files (Peel Good label metadata, as Millet's tape labels carry) win over the rules, and options you pass win over both. All the files print as one job, as a drop of several files does in the app: one PDF, sent once with the copies, saved to History once and made Reprint Last Label. The files of a ChannelShipper bulk download (orders-…-label.pdf, -cn.pdf and -despatch-note.pdf) print order by order: despatch note, label, customs form. Each file then follows its own rule.",
                    arguments: [files],
                    options: layout + [copies, dryRun, rules, noRules, noFileSettings, noHistory,
                                       CLIOption("out", short: "o", value: "DIR", help: "Also keep the label PDF here.", completion: .directory)],
