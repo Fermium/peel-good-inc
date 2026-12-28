@@ -394,6 +394,13 @@ struct PrinterDetail: View {
                     }
                     .help("100% prints 1 mm on the page as 1 mm on the label")
                 }
+                if store.fit(for: printer) == .cover {
+                    LabeledContent("Enlarge for barcodes") {
+                        NumberField(value: Binding(get: { store.coverGrowth(for: printer) }, set: { store.setCoverGrowth($0, for: printer) }),
+                                    range: Limits.coverGrowth, step: 1, decimals: 0, unit: "%")
+                    }
+                    .help("Maximum label zoom to line barcodes up with the printhead's dots")
+                }
             }
             if printer.isLabelPrinter {
                 Section {
@@ -622,6 +629,7 @@ struct NumberField: View {
         HStack(spacing: 4) {
             TextField("", value: Binding(get: { value }, set: { value = min(max($0, range.lowerBound), range.upperBound) }),
                       format: .number.precision(.fractionLength(decimals)))
+                .labelsHidden()   // in a form, the empty label pushed the number above its stepper
                 .frame(width: 56).multilineTextAlignment(.trailing)
             Stepper("", value: $value, in: range, step: step).labelsHidden()
             Text(unit ?? "").foregroundStyle(.secondary).frame(minWidth: 28, alignment: .leading)

@@ -103,6 +103,8 @@ enum MCPTools {
                 "description": "The printer's default placement, used when neither the call nor the matching rule gives one. fit-page prints the whole page as designed (no trim, never scaled up); direct prints it at physical size, 1:1, times scale."],
         "scale": ["type": "number", "minimum": .number(Limits.scalePercent.lowerBound), "maximum": .number(Limits.scalePercent.upperBound),
                  "description": "The printer's default scale for direct placement, in percent (100 is physical size)."],
+        "coverGrowth": ["type": "number", "minimum": .number(Limits.coverGrowth.lowerBound), "maximum": .number(Limits.coverGrowth.upperBound),
+                       "description": .string(Limits.coverGrowthDescription)],
         "ink": ["type": "string", "enum": .array(Limits.inks.map { .string($0) })],
         "cutoff": ["type": "number", "minimum": .number(Limits.cutoff.lowerBound), "maximum": .number(Limits.cutoff.upperBound), "description": "Gray level below which a dot prints black."],
         "toneGamma": ["type": "number", "minimum": .number(Limits.toneGamma.lowerBound), "maximum": .number(Limits.toneGamma.upperBound), "description": "Dot gain for photo and halftone. 1 turns tone correction off."],
@@ -119,7 +121,7 @@ enum MCPTools {
         }.joined(separator: "; ")
         return """
         A rule is {name, isEnabled, matchAll, conditions: [{field, op, values: [text], number}], \
-        outcome: {printer, size, fit: fill|fit-page|direct|cover, scale: percent for direct, ink, snap: false to leave barcodes off the dot grid, cut: full|half|chain|none for tape printers, action: print|review|ask, copies, tag: default|none|{name, color}}}. \
+        outcome: {printer, size, fit: fill|fit-page|direct|cover, scale: percent for direct, coverGrowth: maximum label zoom in percent for cover to line barcodes up with the printhead's dots, ink, snap: false to leave barcodes off the dot grid, cut: full|half|chain|none for tape printers, action: print|review|ask, copies, tag: default|none|{name, color}}}. \
         Outcome fields left out use the default printer and its settings; action review shows the preview. \
         tag default uses the tag in General, none adds no tag; nothing is tagged while General's Finder tag is off. \
         Rules run top to bottom; the first match wins, else Everything else, which always uses the default printer and its settings. \

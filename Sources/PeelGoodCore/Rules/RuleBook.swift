@@ -221,6 +221,7 @@ public struct RuleBook: Codable {
         }
         if let fit = o.fit { options.fit = fit }
         if let scale = o.scale { options.scalePercent = min(max(scale, Limits.scalePercent.lowerBound), Limits.scalePercent.upperBound) }
+        if let growth = o.coverGrowth { options.coverGrowthPercent = min(max(growth, Limits.coverGrowth.lowerBound), Limits.coverGrowth.upperBound) }
         if let ink = o.ink { options.ink = ink }
         if let snap = o.snap { options.snapCodes = snap }
         if let cut = o.cut { options.cut = cut }

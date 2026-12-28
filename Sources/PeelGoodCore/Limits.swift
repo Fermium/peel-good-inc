@@ -18,6 +18,10 @@ public enum Limits {
     public static let paddingMM: ClosedRange<Double> = 0...50
     /// Direct placement's scale, in percent of physical size.
     public static let scalePercent: ClosedRange<Double> = 25...400
+    /// How much bigger Cover may make a label to line its codes up with the printer's dots, in percent.
+    public static let coverGrowth: ClosedRange<Double> = 0...100
+    public static let coverGrowthDescription = "Cover placement only: maximum label zoom to line barcodes up with the printhead's dots, in percent, "
+        + "\(Int(coverGrowth.lowerBound)) to \(Int(coverGrowth.upperBound)). \(Int(LabelOptions.defaultCoverGrowth)) unless changed."
     /// A Zebra's darkness adjustment for Peel Good's labels (^MD, added to the printer's own) and print speed.
     public static let darkness = ZPL.Tuning.darknessRange
     public static let printSpeed = ZPL.Tuning.speedRange
