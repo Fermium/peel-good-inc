@@ -67,7 +67,7 @@ final class AppLabelService: LabelService {
     private func composePreview(_ files: [URL], _ request: APIPrintRequest) async throws -> APIPreview {
         let plan = try await plan(files, request)
         let printer = plan.printer, options = plan.options
-        let labels = try await Self.compose(plan.files, options, bulk: plan.bulk)
+        let labels = try await Self.compose(files, options)
         let images = try await Task.detached(priority: .userInitiated) {
             try labels.enumerated().map { i, label in
                 guard let image = label.bitmap.cgImage(), let png = Self.pngData(image) else {
@@ -193,9 +193,9 @@ final class AppLabelService: LabelService {
         waiters.removeValue(forKey: id)?.resume()
     }
 
-    private static func compose(_ files: [URL], _ options: LabelOptions, bulk: BulkJob?) async throws -> [ComposedLabel] {
+    private static func compose(_ files: [URL], _ options: LabelOptions) async throws -> [ComposedLabel] {
         do {
-            return try await PrintJob.composeBounded(files, options, bulk: bulk)
+            return try await PrintJob.composeBounded(files, options)
         } catch let e as PrintJob.ComposeTimeout {
             throw APIError(status: 504, code: "compose_timeout", message: e.description)
         } catch {

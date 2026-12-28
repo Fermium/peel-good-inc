@@ -36,8 +36,6 @@ final class PrintJob: ObservableObject {
     var fileSettings: FileSettings?
     var optionsWithFile: LabelOptions?
     var optionsWithoutFile: LabelOptions?
-    /// A bulk download's page order, with each file's own options.
-    var bulk: BulkJob?
     @Published private(set) var usesFileSettings = true
     var onFinish: () -> Void = {}
     /// Called with the saved PDF once the printer has accepted the job.
@@ -125,7 +123,6 @@ final class PrintJob: ObservableObject {
     /// Re-composes after a change in review.
     func update(_ change: (inout LabelOptions) -> Void) {
         change(&options)
-        if let n = bulk?.options.count { for i in 0..<n { change(&bulk!.options[i]) } }
         Task {
             phase = .composing
             await compose()
@@ -134,9 +131,9 @@ final class PrintJob: ObservableObject {
     }
 
     private func compose() async {
-        let files = files, options = options, bulk = bulk
+        let files = files, options = options
         do {
-            let labels = try await Self.composeBounded(files, options, bulk: bulk)
+            let labels = try await Self.composeBounded(files, options)
             self.labels = labels
             self.previews = labels.compactMap { l in
                 l.bitmap.cgImage().map { NSImage(cgImage: $0, size: l.placement.target) }
@@ -182,10 +179,10 @@ final class PrintJob: ObservableObject {
         }
     }
 
-    nonisolated static func composeBounded(_ files: [URL], _ o: LabelOptions, bulk: BulkJob? = nil) async throws -> [ComposedLabel] {
+    nonisolated static func composeBounded(_ files: [URL], _ o: LabelOptions) async throws -> [ComposedLabel] {
         let limit = composeLimit
         let outcome = await Bounded.run(on: composing, limit: limit) {
-            Composed(result: Result { try composeAll(files, o, bulk: bulk) })
+            Composed(result: Result { try composeAll(files, o) })
         } fallback: {
             Log.error(.job, "composing \(files.map(\.lastPathComponent).joined(separator: ", ")) took over \(Int(limit)) s; stopped")
             return Composed(result: .failure(ComposeTimeout(seconds: limit)))
@@ -196,14 +193,9 @@ final class PrintJob: ObservableObject {
     /// Labels are only handed from the compose queue to one waiting caller.
     private struct Composed: @unchecked Sendable { let result: Result<[ComposedLabel], Error> }
 
-    /// Every page of every file becomes a label, in order; a bulk download's pages go order by order.
-    nonisolated static func composeAll(_ files: [URL], _ o: LabelOptions, bulk: BulkJob? = nil) throws -> [ComposedLabel] {
-        if let bulk {
-            return bulk.orders.arrange(try zip(bulk.orders.files, bulk.options).map { file, o in
-                try DocumentLoader.load(file).map { try LabelComposer.compose($0, o) }
-            })
-        }
-        return try files.flatMap { try DocumentLoader.load($0).map { try LabelComposer.compose($0, o) } }
+    /// Every page of every file becomes a label, in order.
+    nonisolated static func composeAll(_ files: [URL], _ o: LabelOptions) throws -> [ComposedLabel] {
+        try files.flatMap { try DocumentLoader.load($0).map { try LabelComposer.compose($0, o) } }
     }
 
     func beginCountdown() {
@@ -234,7 +226,7 @@ final class PrintJob: ObservableObject {
     func send() async {
         phase = .printing
         guard outcome == nil else { return }
-        let url = History.folder.appendingPathComponent(History.fileName(for: bulk?.orders.source ?? files.first))
+        let url = History.folder.appendingPathComponent(History.fileName(for: files.first))
         let labels = labels, printer = printer, size = options.size, copies = copies, sender = sender, cut = options.cut
         do {
             let id = try await Task.detached {

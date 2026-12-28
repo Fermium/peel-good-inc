@@ -52,8 +52,6 @@ A rule is one sentence: when a file matches these conditions, print it on this p
 
 Conditions: source website, file name, file type, folder, origin (drop, clipboard, Finder, watched folder, remote source, the Peel Good Inc. printer, another app), page size, number of pages, codes on the page, code text.
 
-The files of a ChannelShipper bulk download (`orders-…-label.pdf`, `-cn.pdf` and `-despatch-note.pdf`) print order by order when you drop them together, land in a watched folder or go to `peelgood print`: despatch note, label, customs form, then the next order. Each file follows its own rule. Their rules need the same printer, label size and copies.
-
 A rule sets the printer, label size, scaling, ink, copies, whether to print, preview or ask first, and a Finder tag after printing.
 
 ### Scaling: Fill label, Fit page, Direct or Cover

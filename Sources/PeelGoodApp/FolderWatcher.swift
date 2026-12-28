@@ -19,17 +19,7 @@ final class FolderWatcher: ObservableObject {
         }
     }
 
-    /// One file, or the files of one ChannelShipper bulk download.
-    var onFiles: ([URL]) -> Void {
-        get { collector.onFiles }
-        set { collector.onFiles = newValue }
-    }
-    private lazy var collector = BulkCollector { [weak self] folder, set in
-        self?.pending.contains { path in
-            let url = URL(fileURLWithPath: path)
-            return url.deletingLastPathComponent().path == folder && BulkOrders.identify(url)?.set == set
-        } ?? false
-    }
+    var onFile: (URL) -> Void = { _ in }
 
     private var stream: FSEventStreamRef?
     private var pending = Set<String>()
@@ -162,43 +152,7 @@ final class FolderWatcher: ObservableObject {
         if seen.count > 500 { seen.removeFirst(seen.count - 500) }
         settings.watchedSeen = seen
         Log.info(.files, "new file in \(url.deletingLastPathComponent().lastPathComponent): \(url.lastPathComponent)")
-        collector.add(url)
-    }
-}
-
-/// Holds the files of a ChannelShipper bulk download until they're all there, so they print as one job, grouped by
-/// order. Any other file goes straight on.
-@MainActor
-final class BulkCollector {
-    var onFiles: ([URL]) -> Void = { _ in }
-    /// How long to wait for another file of the download: not every one has customs forms.
-    var wait: Duration = .seconds(3)
-    private let isArriving: (_ folder: String, _ set: String) -> Bool
-    private var held: [String: [URL]] = [:]
-    private var timers: [String: Task<Void, Never>] = [:]
-
-    /// - Parameter isArriving: whether another file of the download is there but still being written.
-    init(isArriving: @escaping (_ folder: String, _ set: String) -> Bool) { self.isArriving = isArriving }
-
-    func add(_ url: URL) {
-        guard let set = BulkOrders.identify(url)?.set else { return onFiles([url]) }
-        let folder = url.deletingLastPathComponent().path, key = "\(folder)/\(set)"
-        held[key, default: []].append(url)
-        timers[key]?.cancel()
-        if Set(held[key]!.compactMap { BulkOrders.identify($0)?.kind }).count == BulkOrders.Kind.allCases.count { return release(key) }
-        timers[key] = Task { [weak self, wait] in
-            repeat {
-                try? await Task.sleep(for: wait)
-                if Task.isCancelled { return }
-            } while self?.isArriving(folder, set) == true
-            self?.release(key)
-        }
-    }
-
-    private func release(_ key: String) {
-        timers[key] = nil
-        let files = held.removeValue(forKey: key) ?? []
-        if BulkOrders.isSet(files) { onFiles(files) } else { files.forEach { onFiles([$0]) } }
+        onFile(url)
     }
 }
 
@@ -217,7 +171,7 @@ extension FolderWatcher {
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
-    var onAction: ([URL], _ print: Bool) -> Void = { _, _ in }
+    var onAction: (URL, _ print: Bool) -> Void = { _, _ in }
     /// A notification for a remote label: its source and item, and whether Print was pressed.
     var onRemoteAction: (_ source: String, _ item: String, _ print: Bool) -> Void = { _, _, _ in }
 
@@ -231,10 +185,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                                           UNNotificationCategory(identifier: "remote", actions: [print, settings], intentIdentifiers: [])])
     }
 
-    func ask(_ files: [URL], detail: String) {
-        guard let first = files.first else { return }
-        let title = first.lastPathComponent + (files.count > 1 ? " and \(files.count - 1) more" : "")
-        post(title: title, body: detail, category: "label", id: first.path, info: ["paths": files.map(\.path)], file: title)
+    func ask(_ url: URL, detail: String) {
+        post(title: url.lastPathComponent, body: detail, category: "label", id: url.path, info: ["path": url.path], file: url.lastPathComponent)
     }
 
     /// Asks about a remote label. Settings › Remote lists it too, in case notifications are off.
@@ -247,7 +199,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         post(title: title, body: body, category: "", id: title, info: [:], file: title)
     }
 
-    private func post(title: String, body: String, category: String, id: String, info: [String: Any], file: String) {
+    private func post(title: String, body: String, category: String, id: String, info: [String: String], file: String) {
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             if let error { Log.error(.files, "notifications: \(error.localizedDescription)") }
@@ -271,9 +223,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             await MainActor.run { onRemoteAction(source, item, print) }
             return
         }
-        // "path" is from a notification posted by 0.9.3 or earlier.
-        guard let paths = info["paths"] as? [String] ?? (info["path"] as? String).map({ [$0] }) else { return }
-        await MainActor.run { onAction(paths.map { URL(fileURLWithPath: $0) }, print) }
+        guard let path = info["path"] as? String else { return }
+        await MainActor.run { onAction(URL(fileURLWithPath: path), print) }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {

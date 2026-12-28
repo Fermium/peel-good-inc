@@ -124,51 +124,6 @@ final class RunTests: XCTestCase {
         XCTAssertNil(json["history"], "dry runs aren't saved")
     }
 
-    static let bulkOrders = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("PeelGoodCoreTests/Fixtures/BulkOrders")
-
-    /// A ChannelShipper bulk download prints order by order, each file by its own rule (#47). Two orders, one abroad.
-    func testABulkDownloadPrintsOrderByOrder() throws {
-        let files = ["label", "cn", "despatch-note"].map { Self.bulkOrders.appendingPathComponent("orders-2026-01-01-12-00-00-\($0).pdf").path }
-        let expected = ["despatch-note.pdf page 1", "label.pdf page 2", "cn.pdf page 1", "despatch-note.pdf page 2", "label.pdf page 1"]
-            .map { "orders-2026-01-01-12-00-00-\($0)" }
-        let support = tmp.appendingPathComponent("support"), out = tmp.appendingPathComponent("out").path
-        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        func rules(labelCopies: Int) throws {
-            func rule(_ n: Int, _ name: String, _ outcome: String) -> String {
-                #"{"id": "0000000\#(n)-1111-1111-1111-111111111111", "name": "\#(name)", "isEnabled": true, "matchAll": true, "conditions": [{"id": "0000000\#(n)-2222-2222-2222-222222222222", "field": "name", "op": "endsWith", "values": ["-\#(name)"], "number": 1}], "outcome": {\#(outcome), "tag": "default"}}"#
-            }
-            let text = #"{"version": 2, "fallback": {"id": "00000000-0000-0000-0000-000000000000", "name": "Everything else", "isEnabled": true, "matchAll": true, "conditions": [], "outcome": {"copies": 1}}, "rules": ["#
-                + [rule(1, "label", #""fit": "fill", "copies": \#(labelCopies)"#), rule(2, "despatch-note", #""fit": "direct", "copies": 1"#), rule(3, "cn", #""fit": "fit-page", "copies": 1"#)].joined(separator: ",") + "]}"
-            try text.write(to: support.appendingPathComponent("rules.json"), atomically: true, encoding: .utf8)
-        }
-        func json(_ args: [String]) throws -> [String: Any] {
-            let r = try run(args + ["--json", "-o", out])
-            if r.code == 3 { throw XCTSkip("no label printer: \(r.err)") }
-            XCTAssertEqual(r.code, 0, r.err)
-            return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(r.out.utf8)) as? [String: Any])
-        }
-        try rules(labelCopies: 1)
-        for args in [["preview"] + files, ["print"] + files + ["--dry-run"]] {
-            let report = try json(args)
-            XCTAssertEqual(report["printOrder"] as? [String], expected)
-            let fits = (report["files"] as? [[String: Any]] ?? []).map { (($0["pages"] as? [[String: Any]])?.first?["fit"] as? String) ?? "" }
-            // Rules need a printer to decide on; without one (CI) the pages keep the defaults, in the same order.
-            XCTAssertEqual(fits, report["printer"] == nil ? ["fill", "fill", "fill"] : ["direct", "fill", "fit-page"], "note, label, customs form: each by its own rule")
-            let pdf = URL(fileURLWithPath: try XCTUnwrap(report["pdf"] as? String))
-            XCTAssertEqual(pdf.lastPathComponent, "orders-2026-01-01-12-00-00.label.pdf")
-            XCTAssertEqual(CGPDFDocument(pdf as CFURL)?.numberOfPages, 5)
-        }
-        let typed = try json(["preview"] + files + ["--fit", "fill"])
-        XCTAssertEqual((typed["files"] as? [[String: Any]] ?? []).compactMap { (($0["pages"] as? [[String: Any]])?.first?["fit"] as? String) }, ["fill", "fill", "fill"], "options typed win")
-
-        // One job has one number of copies: rules that differ keep the files as they were, and say so.
-        try rules(labelCopies: 2)
-        let apart = try json(["preview"] + files)
-        XCTAssertNil(apart["printOrder"])
-        XCTAssertTrue((apart["notes"] as? [String] ?? []).contains { $0.contains("aren't grouped by order") })
-    }
-
     /// `peelgood sizes` marks the size the app really prints at: 4x6 when nothing is saved.
     func testSizesMarksWhatTheAppPrints() throws {
         let r = try run(["sizes", "--json"])
