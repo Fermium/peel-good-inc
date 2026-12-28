@@ -258,7 +258,7 @@ struct OutcomeSections: View {
                         }
                     }
                 }
-                .help("The most a label may grow to line its barcodes up with the printer's dots")
+                .help("Maximum label zoom to line barcodes up with the printhead's dots")
             }
 
             Toggle("Snap barcodes to the printer's dots", isOn: Binding(get: { outcome.snap ?? true }, set: { outcome.snap = $0 ? nil : false }))

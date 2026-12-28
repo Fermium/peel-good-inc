@@ -167,7 +167,7 @@ public enum Manual {
 
     public static let layout: [CLIOption] = [
         printer, size,
-        CLIOption("fit", value: "MODE", help: "fill trims white margins and enlarges to the label edges; fit-page prints the whole page, shrunk only if needed; direct prints at physical size (see --scale), clipping what doesn't fit; cover trims and covers the label, or fills it where covering would cut off a code. fit and as-is still work. Default: the rule's, else the printer's, else fill.", choices: choices(FitMode.self)),
+        CLIOption("fit", value: "MODE", help: "fill trims white margins and enlarges to the label edges; fit-page prints the whole page, shrunk only if needed; direct prints at physical size (see --scale), clipping what doesn't fit; cover trims and covers the label, or fills it where covering would cut off a barcode. fit and as-is still work. Default: the rule's, else the printer's, else fill.", choices: choices(FitMode.self)),
         CLIOption("scale", value: "PERCENT", help: "With --fit direct: percent of physical size, \(Int(Limits.scalePercent.lowerBound)) to \(Int(Limits.scalePercent.upperBound)). Default 100 (1 mm on the page is 1 mm on the label)."),
         CLIOption("crop", value: "MODE", help: "auto finds the label or code on the page, content trims margins, none keeps the page.",
                   choices: choices(CropMode.self)),

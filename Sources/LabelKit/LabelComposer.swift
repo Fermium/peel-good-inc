@@ -246,7 +246,7 @@ public enum LabelComposer {
         return filled
     }
 
-    static let coverWarning = "Cover would cut off a code, so this label prints as Fill label"
+    static let coverWarning = "Cover disabled to avoid cutting off a barcode"
 
     private static func composeBest(_ page: SourcePage, _ o: LabelOptions) throws -> ComposedLabel {
         let label = try compose(page, o, redraw: true)
