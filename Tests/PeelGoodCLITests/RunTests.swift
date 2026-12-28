@@ -153,7 +153,8 @@ final class RunTests: XCTestCase {
             let report = try json(args)
             XCTAssertEqual(report["printOrder"] as? [String], expected)
             let fits = (report["files"] as? [[String: Any]] ?? []).map { (($0["pages"] as? [[String: Any]])?.first?["fit"] as? String) ?? "" }
-            XCTAssertEqual(fits, ["direct", "fill", "fit-page"], "note, label, customs form: each by its own rule")
+            // Rules need a printer to decide on; without one (CI) the pages keep the defaults, in the same order.
+            XCTAssertEqual(fits, report["printer"] == nil ? ["fill", "fill", "fill"] : ["direct", "fill", "fit-page"], "note, label, customs form: each by its own rule")
             let pdf = URL(fileURLWithPath: try XCTUnwrap(report["pdf"] as? String))
             XCTAssertEqual(pdf.lastPathComponent, "orders-2026-01-01-12-00-00.label.pdf")
             XCTAssertEqual(CGPDFDocument(pdf as CFURL)?.numberOfPages, 5)
