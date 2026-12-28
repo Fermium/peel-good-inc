@@ -1,3 +1,10 @@
+## 0.9.4
+
+- Fix labels printed with Cover coming out zoomed, with the sides and barcodes cut off
+- Switch from Cover to Fill label when Cover would cut off a barcode, with a warning
+- Add Enlarge for barcodes, shown when Scaling is Cover: the maximum label zoom to line barcodes up with the printhead's dots, 5% unless you change it, per printer or per rule
+- Line up the numbers in settings fields with their arrows
+
 ## 0.9.3
 
 - Fix the code check on 9 mm Millet PNG labels: a QR that uses the unprinted tape edges as its quiet zone now scans
