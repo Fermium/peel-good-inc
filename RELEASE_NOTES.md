@@ -1,3 +1,14 @@
+## 0.9.5
+
+- Add file sets: files that belong together print as one job, in the order you set
+- Group the pages of a set by text they share, such as an order number, so everything for one order comes out together
+- Print every page once: pages that match nothing come out last, with a note
+- In a watched folder, hold a file for the rest of its set for up to 3 seconds, unless you change it
+- Each file in a set follows its own rule, and the rules need the same printer, size, copies and cut
+- Try a set without printing: `peelgood preview --file-set set.json` with your files lists the pages in print order
+- Add a set with `peelgood add-file-set set.json` while the app is open and its HTTP API is on, or over MCP; the README shows the format, and Settings has no editor for file sets
+- Preview or print several files as one job over MCP
+
 ## 0.9.4
 
 - Fix labels printed with Cover coming out zoomed, with the sides and barcodes cut off
